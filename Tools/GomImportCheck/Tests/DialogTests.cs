@@ -273,6 +273,8 @@ internal static class DialogTests
         string clean = string.Join("\n", Panels("[@main]\n好\n", levelled).Output.Select(o => o.Key + o.Value));
         Panels(hang, content);
         check("面板：扫完一个带面板的，再扫别的结果不变", string.Join("\n", Panels("[@main]\n好\n", levelled).Output.Select(o => o.Key + o.Value)) == clean && clean.Contains("[@_UseItem(7)]"), clean);
+        var loose = Panels(hang, "[@活动]\n#SAY\n<领/@领> <查了/@查了> <换/@换>\n[@领]\n#ACT\nGIVE 木剑 1\n[@查了]\n#IF\nCHECK [350] 0\n#ACT\nSET [350] 1\nGIVE 木剑 1\n[@换]\n#ACT\nTAKE 木剑 1\nGIVE 木剑 1\n[@StdModeFunc8]\n#ACT\nGIVE 木剑 1\n").Pitfalls.Where(p => p.What == "面板上的领取没查条件").Select(p => p.Page).ToList();
+        check("面板：没查条件就给东西的点名，查了的、先收的、不在面板上的不点", loose is ["[@领]"], string.Join(" ", loose));
         check("面板：没用到就不写开关", !Whole("[@main]\n好\n").Output.ContainsKey("Configs/ScriptPanels.ini"), "");
 
         // 转好的再转一次，对话一个字不变

@@ -132,7 +132,7 @@ internal static partial class Scenarios
         CHECK [350] 0
         #ACT
         SET [350] 1
-        GIVE 金币 10000
+        GIVEGOLD 10000
         #SAY
         领到了
         <关掉/@关首充>
@@ -441,7 +441,7 @@ internal static partial class Scenarios
         await Click(two, "@关甲");
         await Panel("甲");
         await bot.Send(new C.NPCConfirmInput { NPCID = ask.NPCID, PageName = ask.PageName, Value = "x" }, token);
-        await Heard("填完跳到了");
+        await Silent("填完跳到了", 400, "面板收掉了，填的字还算数");
         await Untouched("填完字的页");
 
         await Click(two, "@开甲");
@@ -480,6 +480,180 @@ internal static partial class Scenarios
         {
             await Task.Delay(250, token);
             await bot.Send(new C.ScriptPanelClick { Name = panel.Name, Instance = panel.Instance, Link = link }, token);
+        }
+    }
+
+    private const string PanelRepeatPages = """
+        [@_CustomCommand(CkOpen)]
+        #ACT
+        ADDDLG 甲 0 -1 0 10:20 0:0 0 @甲
+
+        [@_CustomCommand(CkFresh)]
+        #ACT
+        REFRESHDLG 甲 @甲
+
+        [@_CustomCommand(CkTick)]
+        #ACT
+        ADDDLG 乙 0 -1 0 10:20 0:0 0 @倒
+
+        [@_CustomCommand(CkStop)]
+        #ACT
+        DELDLG 乙
+
+        [@倒]
+        #SAY
+        倒数中
+        #ACT
+        LOCALMESSAGE "QA-PANEL:滴" System
+        DELAYGOTO 1 @倒
+
+        [@甲]
+        #SAY
+        甲首页
+        <1/@白领> <2/@买> <3/@跳领> <4/@晚领> <5/@开填> <6/@开二页>
+
+        [@白领]
+        #ACT
+        GIVEGOLD 100
+
+        [@买]
+        #ACT
+        TAKEGOLD 10
+        LOCALMESSAGE "QA-PANEL:买了" System
+
+        [@跳领]
+        #ACT
+        GOTO @白领
+
+        [@晚领]
+        #ACT
+        DELAYGOTO 1 @白领
+
+        [@开二页]
+        #ACT
+        ADDDLG 二页 0 -1 0 10:20 0:0 0 @二页
+
+        [@二页]
+        #SAY
+        二页
+
+        [@开填]
+        #ACT
+        ETOPENINPUTBOX @@InputString4
+
+        [@InputString4]
+        #ACT
+        LOCALMESSAGE "QA-PANEL:填了<$STR(S4)>" System
+
+        """;
+
+    [Scenario(1694, "脚本面板：关了倒数就停，领取只认一次，两千页开服不变慢")]
+    public static async Task<string> ScriptPanelRepeats(string root, string evidence, CancellationToken token)
+    {
+        const int port = Lab.FirstPort;
+        string report = Path.Combine(evidence, "脚本面板重复");
+        await using var lab = new Lab(root, report);
+        await lab.Start(port, token, "et-routes");
+        await lab.Stop();
+        string folder = lab.NodeDirectory(port), config = Path.Combine(folder, "Configs", "ScriptPanels.ini");
+        var many = new StringBuilder(PanelRepeatPages);
+        for (int i = 0; i < 2000; i++)
+        {
+            many.Append($"[@大页{i}]\r\n#IF\r\nCHECKLEVELEX > {i % 50}\r\n#ACT\r\nMOV S1 {i}\r\n#SAY\r\n第{i}页\r\n");
+            for (int k = 0; k < 8; k++) many.Append($"第{k}行字\r\n");
+            many.Append($"<下一页/@大页{(i + 1) % 2000}> <没写的/@没写{i}>\r\n\r\n");
+        }
+        File.AppendAllText(Path.Combine(folder, "Envir", "NPCs", "00Default.txt"), "\r\n\r\n" + many, new UTF8Encoding(false));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await lab.Start(port, token, "resume-node");
+        long off = watch.ElapsedMilliseconds;
+        await lab.Stop();
+        File.WriteAllText(config, File.ReadAllText(config).Replace("Enabled=False", "Enabled=True"), new UTF8Encoding(false));
+        watch.Restart();
+        await lab.Start(port, token, "resume-node");
+        long on = watch.ElapsedMilliseconds;
+        Check.That(on < off + 5000, $"两千页的脚本，关着开服 {off} 毫秒，打开以后 {on} 毫秒");
+
+        using var bot = await Join(1, port, true, token, uiVersion: C.ClientVersion.ScriptPanelVersion);
+        // 开开关关：关了就停，重开只有一份
+        for (int i = 0; i < 10; i++)
+        {
+            await bot.Chat("@CkTick", token);
+            await Task.Delay(60, token);
+            await bot.Chat("@CkStop", token);
+            await Task.Delay(60, token);
+        }
+        await Task.Delay(1500, token);
+        await Count("滴");
+        await Task.Delay(3000, token);
+        int left = await Count("滴");
+        Check.That(left == 0, $"面板都关了，3 秒里倒数还跑了 {left} 次");
+        for (int i = 0; i < 5; i++)
+        {
+            await bot.Chat("@CkTick", token);
+            await Task.Delay(60, token);
+        }
+        await Task.Delay(300, token);
+        await Count("滴");
+        await Task.Delay(4000, token);
+        int alive = await Count("滴");
+        Check.That(alive is >= 3 and <= 5, $"开着一个倒数，4 秒应当跑 4 次左右，跑了 {alive} 次");
+        await bot.Chat("@CkStop", token);
+
+        // 没查条件的领取：连着点只给一次，重新开过才能再点
+        await bot.Chat("@CkOpen", token);
+        var panel = await bot.Expect<S.ScriptPanel>(token, p => p.Name == "甲");
+        await Gold();
+        foreach (string link in new[] { "@白领", "@跳领", "@晚领" })
+        {
+            await Clicks(link, 6);
+            await Task.Delay(1200, token);
+            await Clicks(link, 2);
+            await Task.Delay(1200, token);
+            int given = await Gold();
+            Check.That(given == 1, $"面板上连点 {link}，给了 {given} 次");
+        }
+        await bot.Chat("@CkFresh", token); // 定时刷新，字没变，不算重新开过
+        await Clicks("@白领", 2);
+        Check.That(await Gold() == 0, "面板自己刷新一下，领过的又能领了");
+        await bot.Chat("@CkOpen", token);
+        await Clicks("@白领", 3);
+        Check.That(await Gold() == 1, "重新开过的面板，应当和普通对话一样能再点一次");
+        // 花钱买的、开面板的不受影响
+        await Count("买了");
+        await Clicks("@买", 3);
+        Check.That(await Count("买了") == 3, "再买一个的按钮点不动了");
+        await Clicks("@开二页", 1);
+        await bot.Expect<S.ScriptPanel>(token, p => p.Name == "二页");
+
+        await Clicks("@开填", 1);
+        var ask = await bot.Expect<S.NPCRequestInput>(token);
+        await bot.Send(new C.NPCConfirmInput { NPCID = ask.NPCID, PageName = ask.PageName, Value = "大雄" }, token);
+        await bot.Expect<S.Chat>(token, chat => chat.Message == "QA-PANEL:填了大雄");
+        return $"开关十次，面板关了倒数就停，重开只有一份；没查条件的领取连点只给一次，重新开过才能再点，花钱买的照常；两千页的脚本关着开服 {off / 1000.0:0.0} 秒，打开 {on / 1000.0:0.0} 秒";
+
+        async Task Clicks(string link, int times)
+        {
+            for (int i = 0; i < times; i++)
+            {
+                await Task.Delay(230, token);
+                await bot.Send(new C.ScriptPanelClick { Name = panel.Name, Instance = panel.Instance, Link = link }, token);
+            }
+            await Task.Delay(150, token);
+        }
+        async Task<int> Count(string text)
+        {
+            await bot.Ping(token);
+            int count = 0;
+            for (; bot.HasBuffered<S.Chat>(chat => chat.Message == "QA-PANEL:" + text); count++) await bot.Expect<S.Chat>(token, chat => chat.Message == "QA-PANEL:" + text);
+            return count;
+        }
+        async Task<int> Gold()
+        {
+            await bot.Ping(token);
+            int count = 0;
+            for (; bot.HasBuffered<S.GainedGold>(_ => true); count++) await bot.Expect<S.GainedGold>(token);
+            return count;
         }
     }
 
@@ -648,6 +822,7 @@ internal static partial class Scenarios
             Check.That(gift is { Library: "NewopUI", Image: 440, Movable: true }, "手册例子的首充面板不对");
             await Click(back, gift, "@领首充");
             Check.That((await Panel(back, "首充")).Lines[0] == "领到了", "手册例子第一次应当领到");
+            Check.That((await back.Expect<S.GainedGold>(token)).Gold == 10000, "手册例子领到的钱不对");
             await Click(back, gift, "@关首充");
             Check.That(!(await Panel(back, "首充")).Open, "手册例子关不掉");
             await Click(back, bar, "@开首充");

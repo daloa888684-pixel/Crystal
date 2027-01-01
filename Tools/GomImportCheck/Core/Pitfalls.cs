@@ -11,6 +11,9 @@ internal static class Pitfalls
 {
     private static readonly Regex Take = new(@"^(TAKE\w*|REDUCE\w*)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex GiveItem = new(@"^GIVE\s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex Spend = new(@"^(GAMEGOLD|GAMEPOINT|GAMEDIAMOND|GAMEGIRD|CREDITPOINT)\s+-", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex Gift = new(@"^(GIVE\w*\s|(GAMEGOLD|GAMEPOINT|GAMEDIAMOND|GAMEGIRD|CREDITPOINT|CHANGEEXP)\s+\+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex Hang = new(@"^\s*(?:ADDDLG(?:\s+\S+){7}|REFRESHDLG\s+\S+)\s+(@[^\s(]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Multiline);
     private static readonly Regex Space = new(@"^(HASBAGSPACE|CHECKBAGSIZE)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Move = new(@"^(MAPMOVE|MOVE|MAP|TELEPORT)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     /// <summary>GOM 的武器、衣服、头盔、首饰、腰带、鞋子、宝石、勋章。</summary>
@@ -19,6 +22,7 @@ internal static class Pitfalls
     public static List<Pitfall> Find(ScanResult result)
     {
         var found = new List<Pitfall>();
+        var onPanels = PanelPages(result);
         var worn = result.Database.Items.Where(i => Worn.Contains(i.StdMode)).Select(i => i.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, text) in result.Output.OrderBy(o => o.Key, StringComparer.Ordinal))
         {
@@ -34,10 +38,12 @@ internal static class Pitfalls
         {
             string self = label.Trim('[', ']');
             string section = "#SAY", login = "[@_Login]";
+            bool claim = file == "NPCs/00Default.txt" && onPanels.Contains(label) && !lines.Any(l => l is "#SAY" or "#ELSESAY"), asked = false;
             bool took = false, space = false, moved = false, listed = false, told = false;
             int talk = 0;
             foreach (string line in lines)
             {
+                if (line.StartsWith("#IF", StringComparison.OrdinalIgnoreCase)) asked = false;
                 if (line.StartsWith('#')) { section = Regex.Match(line.ToUpperInvariant(), @"^#[A-Z]+").Value; continue; }
                 if (section is "#SAY" or "#ELSESAY")
                 {
@@ -49,6 +55,7 @@ internal static class Pitfalls
                 string[] p = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (section is "#IF" or "#OR")
                 {
+                    asked = true;
                     space |= Space.IsMatch(line);
                     listed |= name.Contains("NAMELIST");
                     if (name == "CHECKTIMER") Add("拿定时器当冷却", line, "定时器下线就没了，挡不住重复领。冷却用 U 变量记时间");
@@ -57,7 +64,8 @@ internal static class Pitfalls
                     if (input && name is "EQUAL" or "CHKSTR" && Regex.IsMatch(line, @"\bS\d+\b|%INPUTSTR", RegexOptions.IgnoreCase)) Add("比对玩家填的字", line, "填的字和变量名长得一样时会比错，两边都加引号");
                     continue;
                 }
-                took |= Take.IsMatch(line);
+                took |= Take.IsMatch(line) || Spend.IsMatch(line);
+                if (claim && !asked && !took && Gift.IsMatch(line)) { claim = false; Add("面板上的领取没查条件", line, "点了面板还在，按钮也还在。引擎挡得住连着点，挡不住关掉重开再领。前面加一行查标记，给完记上"); }
                 if (Take.IsMatch(line) && p.Length > 1 && worn.Contains(p[1])) Add("收装备当材料", line, "玩家强化过的也会被收走。收之前提醒一句，或者改成让玩家自己放进格子");
                 if (GiveItem.IsMatch(line) && took && !space && !told) { told = true; Add("先收后给，没查背包", line, "背包满了会寄到邮箱，玩家要自己去领。想当场拿到，条件里加 HASBAGSPACE"); }
                 if (GiveItem.IsMatch(line) && listed) { listed = false; Add("用名单防重复领", line, "名单按名字认人，改用 [编号] 标记或 U 变量更稳"); }
@@ -79,6 +87,21 @@ internal static class Pitfalls
 
             void Add(string what, string text, string advice) => found.Add(new(what, file, label, text, advice));
         }
+    }
+
+    /// <summary>从面板上点得到的页。</summary>
+    private static HashSet<string> PanelPages(ScanResult result)
+    {
+        var reached = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!result.Output.TryGetValue("Envir/NPCs/00Default.txt", out string? text)) return reached;
+        var next = new Queue<string>(result.Output.Values.SelectMany(t => Hang.Matches(t)).Select(m => $"[{m.Groups[1].Value}]"));
+        if (next.Count == 0) return reached;
+        var pages = Pages(text);
+        while (next.TryDequeue(out string? label))
+            if (pages.TryGetValue(label, out var lines) && reached.Add(label))
+                foreach (string line in lines)
+                    foreach (Match link in Regex.Matches(line, @"@[^\s/<>\[\]{}|:;,\\()]+")) next.Enqueue($"[{link.Value}]");
+        return reached;
     }
 
     private static Dictionary<string, List<string>> Pages(string text)

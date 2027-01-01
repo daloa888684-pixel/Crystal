@@ -94,6 +94,7 @@ internal sealed class ScriptRun
         }
         action.ScriptBackground = now.Background;
         action.ScriptPanel = ScriptPanels.Running(player);
+        if (!ScriptPanels.Accept(player, action)) return;
         now.PageJumps?.Add(action);
         Track(action);
         player.ActionList.Add(action);

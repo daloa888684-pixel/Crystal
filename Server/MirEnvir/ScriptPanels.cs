@@ -22,12 +22,15 @@ public static class ScriptPanels
     internal static string IniPath => Path.Combine(Settings.ConfigPath, "ScriptPanels.ini");
 
     /// <summary>某个面板跑的某一次。跳转带着它走，当场的只归排它的那一次接着跑，过后的按名字和号找面板。</summary>
-    internal sealed class Target(string name, int instance, Target outer)
+    internal sealed class Target(string name, int instance, Target outer, string clicked = null, bool later = false)
     {
         internal readonly string Name = name;
         internal string Page; //现在跑到哪一页
         internal readonly int Instance = instance;
         internal readonly Target Outer = outer;
+        internal readonly string Clicked = clicked; //玩家点了哪个链接带出来的
+        internal readonly bool Later = later;       //过了一会儿才到的，不是点的当下
+        internal HashSet<string> Left;              //面板关了以后又跑过哪几页，跑过的不再排
     }
 
     private sealed class Panel
@@ -37,6 +40,8 @@ public static class ScriptPanels
         internal string Page;          //REFRESHDLG 不写页时重跑哪一页
         internal int Script;           //现在这些字来自哪个脚本，链接也在那里找
         internal List<string> Links = new();
+        internal readonly HashSet<string> Spent = new(); //给过东西的链接，换了内容才能再点
+        internal int Version;                            //换过几次内容
     }
 
     private sealed class Session
@@ -135,6 +140,30 @@ public static class ScriptPanels
     /// <summary>正在跑的这一页属于哪个面板。这一页排的跳转也归它。</summary>
     internal static Target Running(PlayerObject player) => running.Player == player ? running.Panel : null;
 
+    /// <summary>
+    /// 面板里的页排一条过一会儿跑的页，收不收。别的一次排过同一页的，只留这一条，点几下不会多出几份；
+    /// 面板已经关了的，跑过的页不再排，倒数这种自己重跑的就停了。
+    /// </summary>
+    internal static bool Accept(PlayerObject player, DelayedAction action)
+    {
+        var target = action.ScriptPanel;
+        if (target == null || action.Time <= Envir.Main.Time || action.Params.Length is not (3 or 4)) return true;
+        string page = Waiting(action);
+        if (target.Left?.Contains(Bare(PageName((string)action.Params[2]))) == true) return false;
+        player.ActionList.RemoveAll(known => known.ScriptPanel is { } other && other != target && other.Instance == target.Instance &&
+            known.Time > Envir.Main.Time && known.Params.Length == action.Params.Length && Waiting(known) == page);
+        return true;
+
+        static string Waiting(DelayedAction action) => PageName((string)action.Params[2]) + (action.Params.Length > 3 ? " " + action.Params[3] : "");
+    }
+
+    internal static bool IsOpen(PlayerObject player, Target target) => Sessions.TryGetValue(player, out var session) &&
+        session.Open.TryGetValue(target.Name, out var panel) && panel.Frame.Instance == target.Instance;
+
+    /// <summary>页跑到一半要填字、开商店：外面那一页跑完会还原这些状态，等它跑完再开。</summary>
+    internal static void AfterPage(PlayerObject player, Target target, NPCScript script, string link) =>
+        player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Main.Time + 1, script.LoadedObjectID, script.ScriptID, "[" + link.Trim('[', ']') + "]") { ScriptPanel = target });
+
     /// <summary>面板页里带出来的事件页（捡到东西、升级这些）不算面板的，它们的跳转照原来走。</summary>
     internal static Scope Aside()
     {
@@ -205,6 +234,7 @@ public static class ScriptPanels
             panel.Frame = frame;
         }
         panel.Page = page;
+        if (frame != null) Changed(panel); // 重新开过，按钮都算新的
         Run(player, name, panel.Frame.Instance, panel, Envir.Main.DefaultNPC, page, nested: true);
         // 出错了没跑完的新面板不占名额
         if (isNew && panel.Sent == null && open.GetValueOrDefault(name) == panel) open.Remove(name);
@@ -216,6 +246,8 @@ public static class ScriptPanels
         page = (page ?? "").Trim().Trim('[', ']');
         return (page.StartsWith("@_") ? "@" + page[2..] : page).ToUpperInvariant();
     }
+
+    private static string Bare(string page) => page.Split('(')[0];
 
     private static bool TryFrame(string name, string[] args, out S.ScriptPanel frame)
     {
@@ -260,7 +292,8 @@ public static class ScriptPanels
     /// 跑一页，把它的字放进这个面板。panel 是空的：面板已经关了，照样跑完，字不弹出来。
     /// 返回有没有这一页。typed：玩家刚填完字，不用再问一遍。nested：别的页正跑到一半，由它的命令开的。
     /// </summary>
-    private static bool Run(PlayerObject player, string name, int instance, Panel panel, NPCScript script, string page, bool typed = false, bool nested = false)
+    private static bool Run(PlayerObject player, string name, int instance, Panel panel, NPCScript script, string page, bool typed = false, bool nested = false,
+        string clicked = null, Target earlier = null)
     {
         var outer = running;
         if (outer.Depth >= Depth)
@@ -269,7 +302,11 @@ public static class ScriptPanels
             return true;
         }
 
-        var target = new Target(name, instance, outer.Player == player ? outer.Panel : null);
+        var around = outer.Player == player ? outer.Panel : null;
+        var target = new Target(name, instance, around, clicked ?? earlier?.Clicked ?? around?.Clicked, earlier != null || around?.Later == true);
+        if (panel == null) target.Left = [.. earlier?.Left ?? []];
+        int version = panel?.Version ?? 0;
+        var before = nested || panel == null || target.Clicked == null ? null : new Purse(player);
         running = (player, target, outer.Depth + 1);
         bool worked = false;
         try
@@ -294,6 +331,9 @@ public static class ScriptPanels
         }
         finally { running = outer; }
 
+        // 点了就给东西、面板又没换内容：这个按钮算用过了，不然连着点就连着给
+        if (before != null && panel.Version == version && before.OnlyGained(player)) panel.Spent.Add(target.Clicked);
+
         // 页里自己把它关了，或者关了又重开，就不归这一次管了
         if (worked && Current() != null) Send(player, panel);
         return true;
@@ -305,6 +345,7 @@ public static class ScriptPanels
         {
             string bare = link.Trim('[', ']');
             target.Page = PageName(link);
+            target.Left?.Add(Bare(target.Page));
             if (Leaves(home, bare))
             {
                 if (Current() != null) Close(player, Sessions.GetOrCreateValue(player).Open, name);
@@ -313,8 +354,7 @@ public static class ScriptPanels
             bool ask = !answered && bare.StartsWith("@@"), service = panel != null && home.IsPanelService(bare);
             if (nested && panel != null && (ask || service))
             {
-                // 外面那一页跑完会把填字、商店这些状态还原，等它跑完再开
-                player.ActionList.Add(new DelayedAction(DelayedType.NPC, Envir.Main.Time + 1, home.LoadedObjectID, home.ScriptID, "[" + bare + "]") { ScriptPanel = target });
+                AfterPage(player, target, home, bare);
                 return worked = true;
             }
             if (ask)
@@ -328,10 +368,49 @@ public static class ScriptPanels
             worked |= speech != null;
             // 没写 #SAY 的页只做事，面板上原来的字留着
             if (speech is not { Count: > 0 } || Current() == null) return true;
-            panel.Frame.Lines = Clean(speech, name);
+            var lines = Clean(speech, name);
+            // 点的当下换的，和普通对话翻到新一页一样。自己定时刷新的，只有数字变了不算换
+            if (target.Clicked != null && !target.Later || Words(lines) != Words(panel.Frame.Lines)) Changed(panel);
+            panel.Frame.Lines = lines;
             panel.Links = links;
             panel.Script = home.ScriptID;
             return true;
+        }
+    }
+
+    private static void Changed(Panel panel)
+    {
+        panel.Version++;
+        panel.Spent.Clear();
+    }
+
+    private static string Words(List<string> lines) => string.Concat(string.Join('\n', lines).Where(c => !char.IsDigit(c)));
+
+    /// <summary>玩家身上的东西，跑一页前后各看一次：是不是只多不少。</summary>
+    private sealed class Purse(PlayerObject player)
+    {
+        private readonly (long[] Balances, int Level) held = Count(player);
+
+        internal bool OnlyGained(PlayerObject player)
+        {
+            var now = Count(player);
+            if (now.Level > held.Level) return true; // 升了级，经验从头算
+            if (now.Level < held.Level) return false;
+            bool gained = false;
+            for (int i = 0; i < held.Balances.Length; i++)
+            {
+                if (now.Balances[i] < held.Balances[i]) return false;
+                gained |= now.Balances[i] > held.Balances[i];
+            }
+            return gained;
+        }
+
+        private static (long[] Balances, int Level) Count(PlayerObject player)
+        {
+            var info = player.Info;
+            long items = info.Inventory.Concat(info.Equipment).Concat(info.QuestInventory).Sum(item => (long)(item?.Count ?? 0)) +
+                info.Mail.Sum(mail => mail.Gold + mail.Items.Sum(item => (long)item.Count));
+            return ([info.AccountInfo.Gold, info.AccountInfo.Credit, info.PearlCount, player.Experience, items, .. info.CurrencyBalances], player.Level);
         }
     }
 
@@ -406,7 +485,7 @@ public static class ScriptPanels
     {
         Panel panel = null;
         if (Sessions.TryGetValue(player, out var session) && session.Open.TryGetValue(target.Name, out var open) && open.Frame.Instance == target.Instance) panel = open;
-        return Run(player, target.Name, target.Instance, panel, script, page, typed);
+        return Run(player, target.Name, target.Instance, panel, script, page, typed, earlier: target);
     }
 
     internal static void Click(PlayerObject player, C.ScriptPanelClick packet)
@@ -421,8 +500,13 @@ public static class ScriptPanels
         session.NextClick = now + clickMs;
 
         if (!Envir.Main.Scripts.TryGetValue(panel.Script, out var script)) return;
+        if (panel.Spent.Contains(link.ToUpperInvariant()))
+        {
+            player.ReceiveChat("刚才已经给过了", ChatType.System);
+            return;
+        }
         ScriptTriggers.ForgetLinks(player); //每次点击，关联物品从头算，和点 NPC 对话一样
-        if (!Run(player, panel.Frame.Name, packet.Instance, panel, script, link))
+        if (!Run(player, panel.Frame.Name, packet.Instance, panel, script, link, clicked: link.ToUpperInvariant()))
         {
             ScriptRun.Write(new ScriptPoint(script.FileName + ".txt", 0, link), $"面板「{packet.Name}」的链接找不到可执行的页面 {link}");
             player.ReceiveChat("这个功能还没开", ChatType.System);

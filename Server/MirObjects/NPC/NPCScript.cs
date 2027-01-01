@@ -361,6 +361,7 @@ namespace Server.MirObjects
 
             NPCPage page = ParsePage(lines, key, literalKey);
             pages.Add(page);
+            var keys = new HashSet<string> { page.Key.ToUpper() };
 
             buttons.AddRange(page.Buttons);
             buttons.AddRange(page.ExternalCallbacks);
@@ -375,11 +376,11 @@ namespace Server.MirObjects
                 if (section.Contains(',') && !section.Contains('(') && TryFlowTarget(section, true, out var link))
                     section = link.Key;
 
-                bool match = pages.Any(t => t.Key.ToUpper() == section.ToUpper());
+                bool match = keys.Contains(section.ToUpper());
 
                 if (match) continue;
                 // 已经收过的页不重新解析，不然公共菜单连来连去，页一多开服要几分钟（claude/script-panels）
-                if (onlyNew && NPCPages.Any(known => string.Equals(known.Key, section, StringComparison.OrdinalIgnoreCase))) continue;
+                if (onlyNew && _pageIndex?.Known.Contains(section) == true) continue;
 
                 page = ParsePage(lines, section);
                 //GOM 的 <名字/@页(1,2)> 跳到 [@页]，这一页可能只有带参数的按钮指过来（claude/gom-cmd3-values）
@@ -389,6 +390,7 @@ namespace Server.MirObjects
                 buttons.AddRange(page.ProgressPages);
 
                 pages.Add(page);
+                keys.Add(page.Key.ToUpper());
             }
 
             return pages;
@@ -398,7 +400,8 @@ namespace Server.MirObjects
         {
             bool nextPage = false, nextSection = false;
 
-            var lines = ScriptLines.PageLines(scriptLines, Path.Combine(Settings.NPCPath, FileName + ".txt"));
+            var index = _pageIndex?.Source == scriptLines ? _pageIndex : null;
+            var lines = index?.Lines ?? ScriptLines.PageLines(scriptLines, Path.Combine(Settings.NPCPath, FileName + ".txt"));
 
             NPCPage Page = new NPCPage(sectionName);
 
@@ -406,7 +409,7 @@ namespace Server.MirObjects
             string tempSectionName = literalKey ? sectionName : Page.ArgumentParse(sectionName);
 
             //parse all individual pages in a script, defined by sectionName
-            for (int i = 0; i < lines.Count; i++)
+            for (int i = index?.Find(tempSectionName) ?? 0; i < lines.Count; i++)
             {
                 string line = lines[i];
 

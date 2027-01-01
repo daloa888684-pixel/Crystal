@@ -226,7 +226,7 @@ public partial class NPCScript
     private void AddLinkedPages(IEnumerable<NPCPage> pages)
     {
         foreach (NPCPage page in pages)
-            if (!NPCPages.Any(known => string.Equals(known.Key, page.Key, StringComparison.OrdinalIgnoreCase)))
+            if (_pageIndex?.Known.Add(page.Key) ?? !NPCPages.Any(known => string.Equals(known.Key, page.Key, StringComparison.OrdinalIgnoreCase)))
                 NPCPages.Add(page);
     }
 

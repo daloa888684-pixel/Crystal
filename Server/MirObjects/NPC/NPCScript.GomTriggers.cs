@@ -16,9 +16,62 @@ namespace Server.MirObjects
             return int.TryParse(name.AsSpan(et ? 9 : 7), System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture, out int index) && index <= (et ? 30 : 255);
         }
+        private PageIndex _pageIndex;
+
+        /// <summary>
+        /// 脚本面板打开以后全部页都要收，每收一页从头扫一遍文件的话，两千页开服要多花二十几秒。
+        /// 先扫一遍，记下每页从哪一行开始（claude/script-panels）。
+        /// </summary>
+        private sealed class PageIndex
+        {
+            public readonly IList<string> Source;
+            public readonly ScriptLines Lines;
+            public readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase); //已经收进来的页
+            private readonly Dictionary<string, int> _pages = new();
+            private readonly List<(int Line, string Text)> _heads = new();
+
+            public PageIndex(IList<string> source, string path)
+            {
+                Source = source;
+                Lines = ScriptLines.PageLines(source, path);
+                for (int i = 0; i < Lines.Count; i++)
+                {
+                    if (!Lines[i].StartsWith('[')) continue;
+                    string text = Lines[i].ToUpper();
+                    _heads.Add((i, text));
+                    int end = text.IndexOf(']');
+                    if (end > 0) _pages.TryAdd(text[..(end + 1)], i);
+                }
+            }
+
+            /// <summary>这一页从哪一行开始。没有这一页就是最后一行后面。</summary>
+            public int Find(string section)
+            {
+                section = section.ToUpper();
+                if (section.StartsWith('[') && section.IndexOf(']') == section.Length - 1)
+                    return _pages.GetValueOrDefault(section, Lines.Count);
+                foreach (var (line, text) in _heads)
+                    if (text.StartsWith(section)) return line;
+                return Lines.Count;
+            }
+        }
+
         private void ParseGomTriggerPages(List<string> lines)
         {
             if (Type is not (NPCScriptType.AutoPlayer or NPCScriptType.Robot or NPCScriptType.Normal)) return;
+            if (Type != NPCScriptType.AutoPlayer || !ScriptPanels.Enabled)
+            {
+                CollectGomTriggerPages(lines);
+                return;
+            }
+            _pageIndex = new PageIndex(lines, Path.Combine(Settings.NPCPath, FileName + ".txt"));
+            _pageIndex.Known.UnionWith(NPCPages.Select(page => page.Key));
+            try { CollectGomTriggerPages(lines); }
+            finally { _pageIndex = null; }
+        }
+
+        private void CollectGomTriggerPages(List<string> lines)
+        {
 
             for (int i = 0; i < lines.Count; i++)
             {
@@ -40,7 +93,7 @@ namespace Server.MirObjects
                 if (!panel && !timer && !moneyChange && !setEvent && !wearEvent && !pickupEvent && !upgradeEvent && !castleEvent && !(Type == NPCScriptType.AutoPlayer && (ScriptTriggers.IsOldGomPage(name) || ScriptTriggers.IsClassicGomPage(name))) && !ScriptTriggers.GomTriggerPageNames.Concat(LayoutButtonConfig.PageNames).Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames).Concat(ScriptTriggers.EtStallPageNames)
                     .Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) continue;
                 if (Type == NPCScriptType.Robot && !string.Equals(name, "Startup", StringComparison.OrdinalIgnoreCase)) continue; //机器人脚本只认开服页面
-                if (NPCPages.Any(p => string.Equals(p.Key, line, StringComparison.OrdinalIgnoreCase))) continue;
+                if (_pageIndex?.Known.Contains(line) ?? NPCPages.Any(p => string.Equals(p.Key, line, StringComparison.OrdinalIgnoreCase))) continue;
 
                 AddLinkedPages(ParsePages(lines, line, literalKey: moneyChange, onlyNew: panel));
             }

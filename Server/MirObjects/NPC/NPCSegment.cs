@@ -3593,7 +3593,8 @@ namespace Server.MirObjects
                         RunNationOrBlessing(player, param);
                         break;
                     case ActionType.EtNpcInput:
-                        NPCScript.Get(player.NPCScriptID).RequestEtInput(player, player.NPCObjectID, Page, param[0]);
+                        if (ScriptPanels.Running(player) is { } panel) ScriptPanels.AfterPage(player, panel, NPCScript.Get(player.NPCScriptID), param[0]);
+                        else NPCScript.Get(player.NPCScriptID).RequestEtInput(player, player.NPCObjectID, Page, param[0]);
                         break;
                     case ActionType.ScriptMail:
                         if (invalidDraft && param[0] is ("COMPOSED" or "GOM" or "AUTO" or "INVALID"))

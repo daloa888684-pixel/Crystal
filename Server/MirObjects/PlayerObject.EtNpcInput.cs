@@ -47,6 +47,7 @@ public partial class PlayerObject
 
         if (request.Panel != null)
         {
+            if (!ScriptPanels.IsOpen(this, request.Panel)) return true; // 面板收掉了，填的不算
             if (Dead || Envir.Time >= request.Expires || packet.Value == null || packet.Value.Length > EtInputLength ||
                 !Envir.Scripts.TryGetValue(request.Script, out NPCScript home) || !TryInputValue(request, packet.Value, out string typed)) return true;
             if (request.Variable != null) ScriptExternalData.SetOutput(this, request.Variable, typed, number: request.Variable[0] == 'N');

@@ -24,7 +24,7 @@ ADDDLG 首充 NewopUI 440 1 300:200 30:40 0 @首充
 CHECK [350] 0
 #ACT
 SET [350] 1
-GIVE 金币 10000
+GIVEGOLD 10000
 #SAY
 领到了
 <关掉/@关首充>
