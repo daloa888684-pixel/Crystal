@@ -1,3 +1,5 @@
+#nullable enable
+
 namespace Server.MirEnvir;
 
 /// <summary>Only applies to the isolated output of the version import tool.</summary>
