@@ -181,11 +181,7 @@ namespace Client.MirScenes.Dialogs
                 Border = true,
                 BorderColour = Color.FromArgb(255, 150, 120, 70),
             };
-            _sortButton.Click += (_, _) =>
-            {
-                if (GameScene.SelectedCell == null)
-                    Network.Enqueue(new C.Chat { Message = "@整理背包" });
-            };
+            _sortButton.Click += (_, _) => SortBag();
 
             _layoutButton = new MirLabel
             {
@@ -376,6 +372,13 @@ namespace Client.MirScenes.Dialogs
             if (_page == BagPage.Quest) ShowQuestItems();
             else if (_page == BagPage.Items2 && !single) RefreshInventory2();
             else RefreshInventory();
+        }
+
+        /// <summary>整理按钮做的事，布局文件里另加的按钮写 打开=整理 也走这里。</summary>
+        internal void SortBag()
+        {
+            if (GameScene.SelectedCell == null)
+                Network.Enqueue(new C.Chat { Message = "@整理背包" });
         }
 
         private static bool HasPatchLayout() =>

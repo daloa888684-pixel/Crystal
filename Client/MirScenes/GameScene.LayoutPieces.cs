@@ -16,6 +16,7 @@ public sealed partial class GameScene
             case "内挂": Toggle(AutoPlayDialog); return;
             case "回收": Toggle(RecycleDialog); return;
             case "菜单": Toggle(MenuDialog); return;
+            case "整理": InventoryDialog.SortBag(); return;
         }
         (EtDialogId Id, MirControl Window)? target = name switch
         {

@@ -58,7 +58,7 @@ public sealed class LayoutLook
     public static readonly string[] TriggerGroups = ["左下", "右下", "背包", "人物", "查看", "小地图"];
     public static readonly string[] Values = ["生命", "魔法", "经验", "负重", "背包"];
     public static readonly string[] Windows = ["背包", "人物", "技能", "状态", "属性", "时装", "称号", "商城", "行会", "组队", "关系",
-        "好友", "邮件", "排行", "任务", "大地图", "小地图", "内挂", "回收", "帮助", "设置", "菜单", "小退", "退出"];
+        "好友", "邮件", "排行", "任务", "大地图", "小地图", "内挂", "回收", "帮助", "设置", "菜单", "整理", "小退", "退出"];
 
     /// <summary>这些项的内容原样留着，中文逗号不换成英文的。</summary>
     internal static bool KeepsText(string key) => key is "文字" or "提示";
