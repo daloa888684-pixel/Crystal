@@ -51,7 +51,7 @@ public partial class PlayerObject
                 !Envir.Scripts.TryGetValue(request.Script, out NPCScript home) || !TryInputValue(request, packet.Value, out string typed)) return true;
             if (request.Variable != null) ScriptExternalData.SetOutput(this, request.Variable, typed, number: request.Variable[0] == 'N');
             NPCData["NPCInputStr"] = typed;
-            try { ScriptPanels.Resume(this, request.Panel, home, request.PanelPage); }
+            try { ScriptPanels.Resume(this, request.Panel, home, request.PanelPage, typed: true); }
             finally { NPCData.Remove("NPCInputStr"); }
             return true;
         }

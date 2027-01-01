@@ -12,7 +12,7 @@ namespace Client.MirScenes.Dialogs
     /// </summary>
     public sealed partial class NPCDialog
     {
-        private const int ClickGap = 150;
+        private const int ClickGap = 250; //比服务端默认的 200 长一点，点快了在这边就不发，不会点了没反应
         private S.ScriptPanel _panel, _panelNext;
         private bool _panelPlaced, _panelImage;
         private Point _panelHome, _panelOffset;
@@ -34,13 +34,27 @@ namespace Client.MirScenes.Dialogs
                 return;
             }
             _panelNext = null;
-            if (_panel == null || _panel.Instance != frame.Instance || _panel.Anchor != frame.Anchor || frame.Reset) _panelPlaced = false;
+            bool same = _panel == frame;
+            if (!same && (_panel == null || _panel.Instance != frame.Instance || _panel.Anchor != frame.Anchor || frame.Reset)) _panelPlaced = false;
             _panel = frame;
             HideTooltip(); // 旧的字没了，它带出来的说明也收掉
             BigButtons.Clear();
             BigButtonDialog.Hide();
-            NewText(GameScene.Scene.PrepareCurrencySpeech(frame.Lines));
+            NewText(GameScene.Scene.RenderCurrencySpeech(frame.Lines), preservePosition: same);
             if (!PanelOnWindow) Visible = true;
+        }
+
+        /// <summary>泡点、灵符这些数变了：里面写了数的面板重画一遍。</summary>
+        internal void RefreshCurrency()
+        {
+            if (_panel != null && _panelNext == null && GameScene.HasCurrency(_panel.Lines)) ShowPanel(_panel);
+        }
+
+        private NpcImageRef LayoutImage(string value)
+        {
+            var image = NpcImageRef.Parse(value);
+            if (image != null) image.SkinFirst = _panel != null;
+            return image;
         }
 
         private bool Pressed()
@@ -59,7 +73,7 @@ namespace Client.MirScenes.Dialogs
 
         private bool PanelLibrary(out MLibrary library)
         {
-            library = _panel.Image < 0 ? null : NpcLayoutAssets.GetLibrary(_panel.Library);
+            library = _panel.Image < 0 ? null : NpcLayoutAssets.GetLibrary(_panel.Library, skinFirst: true);
             return library != null && !library.GetTrueSize(_panel.Image).IsEmpty;
         }
 

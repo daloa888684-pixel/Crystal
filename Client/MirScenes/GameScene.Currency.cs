@@ -51,15 +51,18 @@ namespace Client.MirScenes
                 NPCDialog.BigButtonDialog.Hide();
                 NPCDialog.NewText(RenderCurrencySpeech(_currencySpeech), preservePosition: true);
             }
+            RefreshPanelCurrency();
         }
 
-        internal List<string> PrepareCurrencySpeech(List<string> lines)
+        private List<string> PrepareCurrencySpeech(List<string> lines)
         {
-            _currencySpeech = lines.Any(line => CurrencyMarker.IsMatch(line)) ? lines : null;
+            _currencySpeech = HasCurrency(lines) ? lines : null;
             return _currencySpeech == null ? lines : RenderCurrencySpeech(lines);
         }
 
-        private List<string> RenderCurrencySpeech(List<string> lines)
+        internal static bool HasCurrency(List<string> lines) => lines.Any(line => CurrencyMarker.IsMatch(line));
+
+        internal List<string> RenderCurrencySpeech(List<string> lines)
         {
             return lines.Select(line => CurrencyMarker.Replace(line, match =>
             {

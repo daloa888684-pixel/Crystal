@@ -85,7 +85,7 @@ namespace Client.MirScenes.Dialogs
                 }
                 else if (tag.Type == "IMG" && tag.GetBool("bg"))
                 {
-                    Size s = NpcLayoutAssets.GetSize(NpcImageRef.Parse(tag.Get("img")));
+                    Size s = NpcLayoutAssets.GetSize(LayoutImage(tag.Get("img")));
                     int w = tag.GetInt("width", s.Width), h = tag.GetInt("height", s.Height);
                     if (w > 0 && h > 0) _layoutPanelSize = ClampPanel(new Size(w, h));
                 }
@@ -202,7 +202,7 @@ namespace Client.MirScenes.Dialogs
 
                 case "IMG":
                     {
-                        NpcImageRef image = NpcImageRef.Parse(tag.Get("img")) ?? LayoutItemImage(tag);
+                        NpcImageRef image = LayoutImage(tag.Get("img")) ?? LayoutItemImage(tag);
                         if (image == null) return null;
 
                         bool bg = tag.GetBool("bg");
@@ -271,7 +271,7 @@ namespace Client.MirScenes.Dialogs
                 case "BUTTON":
                     {
                         string text = tag.Get("text") ?? string.Empty;
-                        NpcImageRef nimg = NpcImageRef.Parse(tag.Get("nimg") ?? tag.Get("img"));
+                        NpcImageRef nimg = LayoutImage(tag.Get("nimg") ?? tag.Get("img"));
                         Font f = LayoutFont(tag);
                         MirControl button;
 
@@ -281,8 +281,8 @@ namespace Client.MirScenes.Dialogs
                             button = new NpcLayoutImage
                             {
                                 Normal = nimg,
-                                Hover = NpcImageRef.Parse(tag.Get("mimg")),
-                                Pressed = NpcImageRef.Parse(tag.Get("pimg")),
+                                Hover = LayoutImage(tag.Get("mimg")),
+                                Pressed = LayoutImage(tag.Get("pimg")),
                                 Size = new Size(tag.GetInt("width", size.Width), tag.GetInt("height", size.Height)),
                                 Extra = tag,
                             };

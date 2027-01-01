@@ -30,6 +30,12 @@ public sealed partial class GameScene
         panel.ShowPanel(frame);
     }
 
+    private void RefreshPanelCurrency()
+    {
+        if (_scriptPanels == null) return;
+        foreach (var panel in _scriptPanels.Values) panel.RefreshCurrency();
+    }
+
     private void FollowScriptPanels()
     {
         if (_scriptPanels == null) return;

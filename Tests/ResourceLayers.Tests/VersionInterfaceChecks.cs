@@ -367,7 +367,23 @@ internal static class VersionInterfaceChecks
         scene.ReceiveScriptPanel(odd);
         Check(Find("三") is { DrawImage: false, Visible: true } && File.ReadAllText("Error.txt").Contains("没有的图库/336 找不到"), "图找不到只显示字，写进日志");
 
-        foreach (string name in new[] { "一", "二", "三", "没开过" }) scene.ReceiveScriptPanel(new ServerPackets.ScriptPanel { Name = name });
+        // 余额变了只重画写着余额的面板，普通对话不动，拖走的不拉回来
+        var money = Frame("钱", 4, "余额 \uE0000\uE001");
+        money.Reset = true;
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var balances = typeof(GameScene).GetField("_currencies", Hidden);
+        object before = balances.GetValue(scene);
+        balances.SetValue(scene, Array.Empty<ServerPackets.CurrencyDisplayEntry>());
+        scene.ReceiveScriptPanel(money);
+        var purse = Find("钱");
+        purse.Location = new Point(200, 200);
+        string empty = purse.TextLabel[0].Text;
+        balances.SetValue(scene, new[] { new ServerPackets.CurrencyDisplayEntry("泡点", 0, true, Point.Empty, 77) });
+        typeof(GameScene).GetMethod("RefreshPanelCurrency", Hidden).Invoke(scene, null);
+        Check(purse.TextLabel[0].Text == "余额 77" && empty != "余额 77" && purse.Location == new Point(200, 200) && talk.TextLabel[0].Text == "普通对话", $"余额变了面板跟着变 {purse.TextLabel[0].Text}");
+        balances.SetValue(scene, before);
+
+        foreach (string name in new[] { "一", "二", "三", "钱", "没开过" }) scene.ReceiveScriptPanel(new ServerPackets.ScriptPanel { Name = name });
         Check(scene.Controls.Count == chrome && one.IsDisposed && two.IsDisposed, $"关掉以后什么都不剩 {scene.Controls.Count - chrome}");
 
         Check(NPCDialog.Fit(10, 100, 1024, 1920) == 10 && NPCDialog.Fit(462, 100, 1024, 1920) == 910 && NPCDialog.Fit(900, 100, 1024, 1920) == 1796 && NPCDialog.Fit(900, 100, 0, 1920) == 900, "小画面的坐标搬到大画面");

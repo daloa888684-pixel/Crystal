@@ -113,10 +113,10 @@ public sealed partial class ScriptConverter
         var p = TextFile.Columns(Resolve(doc, page, TextFile.StripComment(text)));
         if (p.Length is < 9 or > 10 || !p[8].StartsWith('@')) return null;
         var from = Regex.Match(p[6], @"^(-?\d+):(-?\d+)$");
-        if (!from.Success) return null;
+        if (!from.Success || !int.TryParse(from.Groups[1].Value, out int left) || !int.TryParse(from.Groups[2].Value, out int top)) return null;
         int index = int.TryParse(p[3], out int n) && n >= 0 && !p[2].StartsWith('<') ? n : -1;
         string library = p[2].StartsWith('<') ? "不知道" : _result.Pictures.Library(p[2]);
-        return (new(library, index, 0, 0, line, text, Panel: (int.Parse(from.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(from.Groups[2].Value, CultureInfo.InvariantCulture))), p, p[8]);
+        return (new(library, index, 0, 0, line, text, Panel: (left, top)), p, p[8]);
     }
 
     /// <summary>面板的内容是 QFunction 里的页，不在写命令的那个文件里。</summary>
@@ -183,30 +183,63 @@ public sealed partial class ScriptConverter
                 own.Add(Key(doc, page));
                 if (last != null) queue.Enqueue((Key(doc, page), new(last)));
             }
+        Spread();
         // 面板的内容页：谁挂的都算，几处挂法不一样就点名
+        var panels = new Dictionary<(string File, string Label), Opened>();
         foreach (var doc in _docs.Values.Where(d => d.Kind != ScriptKind.Robot))
             foreach (var page in doc.Pages)
                 foreach (var (line, raw) in page.Lines)
                 {
                     string text = Constant(raw);
                     if (!AddPanel.IsMatch(text) || ParsePanel(doc, page, line, text) is not { } panel || PanelPage(panel.Target) is not { } to || own.Contains(to)) continue;
-                    if (_windows.TryGetValue(to, out var before))
+                    if (panels.TryGetValue(to, out var before))
                     {
                         if (before.Window is { } w && (w.Library, w.Index, w.Panel) != (panel.Window.Library, panel.Window.Index, panel.Window.Panel)) _mixed.Add(to);
                         continue;
                     }
-                    _windows[to] = new(panel.Window);
-                    queue.Enqueue((to, _windows[to]));
+                    if (_windows.ContainsKey(to)) _mixed.Add(to);
+                    panels[to] = new(panel.Window);
                 }
-        while (queue.TryDequeue(out var next))
+        if (panels.Count > 0)
         {
-            if (PageAt(next.From) is not { } page) continue;
-            foreach (var to in Reached(next.From.File, page).Distinct())
+            // 从面板里点过去的页也是面板的样子。普通对话也点得到的不算，照普通对话排，不然平常点开也变了样
+            var inside = Closure(panels.Keys, _ => true);
+            var outside = Closure(_docs.Values.Where(d => d.Kind != ScriptKind.Robot).SelectMany(d => d.Pages.Select(p => Key(d, p))).Where(k => !inside.Contains(k)), to => !panels.ContainsKey(to));
+            foreach (var (to, state) in panels)
             {
-                if (own.Contains(to) || to.Label == "@main") continue;
-                if (_windows.TryGetValue(to, out var before)) { if (before.Window is { } w && next.State.Window is { } now && (w.Library, w.Index) != (now.Library, now.Index)) _mixed.Add(to); continue; }
-                _windows[to] = next.State;
-                queue.Enqueue((to, next.State));
+                _windows[to] = state;
+                queue.Enqueue((to, state));
+            }
+            foreach (var both in inside.Where(k => outside.Contains(k) && !own.Contains(k)))
+            {
+                own.Add(both); // 下面不再往这里传
+                if (PageAt(both) is { } page) _result.Windows.Add(new("面板和普通对话共用一页", both.File, both.Label, page.Line, "", "这一页按普通对话排，从面板点过来时没有面板的底图。要一样就另写一页给面板用"));
+            }
+            Spread();
+        }
+
+        HashSet<(string File, string Label)> Closure(IEnumerable<(string File, string Label)> from, Func<(string File, string Label), bool> follow)
+        {
+            var seen = from.ToHashSet();
+            var next = new Queue<(string File, string Label)>(seen);
+            while (next.TryDequeue(out var at))
+                if (PageAt(at) is { } page)
+                    foreach (var to in Reached(at.File, page))
+                        if (to.Label != "@main" && follow(to) && seen.Add(to)) next.Enqueue(to);
+            return seen;
+        }
+        void Spread()
+        {
+            while (queue.TryDequeue(out var next))
+            {
+                if (PageAt(next.From) is not { } page) continue;
+                foreach (var to in Reached(next.From.File, page).Distinct())
+                {
+                    if (own.Contains(to) || to.Label == "@main") continue;
+                    if (_windows.TryGetValue(to, out var before)) { if (before.Window is { } w && next.State.Window is { } now && (w.Library, w.Index) != (now.Library, now.Index)) _mixed.Add(to); continue; }
+                    _windows[to] = next.State;
+                    queue.Enqueue((to, next.State));
+                }
             }
         }
         // 普通对话框的页也能点到这些页

@@ -43,6 +43,8 @@ public partial class NPCScript
         return true;
     }
 
+    internal bool HasPanelPage(string link) => TryPanelPage(link, out _, out _);
+
     /// <summary>页名两种写法都认：[@页] 和 [@_页]。后面带参数的拆开。</summary>
     private bool TryPanelPage(string link, out NPCPage page, out string[] args)
     {

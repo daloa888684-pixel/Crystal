@@ -38,6 +38,7 @@ public static class Scanner
             result.Warnings.Add($"物品数据库里有 {result.Database.Duplicates.Count} 个重名物品（{string.Join("、", result.Database.Duplicates.Distinct().Take(5))}），引擎按名字找物品，重名的会找不准");
 
         using var engine = new Engine();
+        Panels(engine, null); // 上一次扫描打开过的关回去，不然每个页名引擎都说认得
         var data = new DataConverter(engine, result);
         data.ReadMaps();
         var rewriter = new Rewriter(engine, data.Maps, result.Pictures);
@@ -98,11 +99,22 @@ public static class Scanner
             string local = Path.DirectorySeparatorChar == '\\' ? content : Regex.Replace(content, @"(?m)^#INCLUDE \[[^\]]+\]", m => m.Value.Replace('\\', '/'));
             File.WriteAllText(path, local, new UTF8Encoding(false));
         }
-        // 面板的内容页没有别的页点过去，引擎开着面板才收；上一次扫描打开过的也要关回去
-        string panels = Path.Combine(engine.Sandbox, "Configs", "ScriptPanels.ini");
-        File.Delete(panels);
-        if (result.Output.TryGetValue(ScriptConverter.PanelFile, out string? opened)) File.WriteAllText(panels, opened, new UTF8Encoding(false));
+        // 面板的内容页没有别的页点过去，引擎开着面板才收
+        Panels(engine, result.Output.GetValueOrDefault(ScriptConverter.PanelFile));
+        try { LoadAll(engine, result, progress); }
+        finally { Panels(engine, null); }
+    }
+
+    private static void Panels(Engine engine, string? config)
+    {
+        string path = Path.Combine(engine.Sandbox, "Configs", "ScriptPanels.ini");
+        File.Delete(path);
+        if (config != null) File.WriteAllText(path, config, new UTF8Encoding(false));
         Server.MirEnvir.ScriptPanels.Load();
+    }
+
+    private static void LoadAll(Engine engine, ScanResult result, Action<string> progress)
+    {
         engine.AddNames(result.Database.ItemNames, result.Database.Monsters);
         var missing = result.Missing.Where(m => m.Kind == "物品").Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var npcs = result.Output.Keys.Where(k => k.StartsWith("Envir/NPCs/", StringComparison.OrdinalIgnoreCase)).ToList();

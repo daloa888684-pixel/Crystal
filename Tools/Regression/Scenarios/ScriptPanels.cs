@@ -160,6 +160,247 @@ internal static partial class Scenarios
 
         """;
 
+    private const string PanelEdgePages = """
+        [@_CustomCommand(RevOpen)]
+        #ACT
+        ADDDLG 甲 0 -1 0 10:20 0:0 0 @甲
+        ADDDLG 乙 0 -1 0 10:20 0:0 0 @乙
+
+        [@_CustomCommand(RevTalk)]
+        #SAY
+        普通对话
+        <接着说/@接着说>
+
+        [@接着说]
+        #SAY
+        普通对话第二页
+        <回去/@接着说>
+
+        [@甲]
+        #SAY
+        甲首页
+        <1/@跳仓库> <2/@跳填字> <3/@晚> <4/@二页> <5/@序> <6/@收不到> <7/@@InputString2> <8/@死跳> <9/@外>
+
+        [@乙]
+        #SAY
+        乙首页
+        <1/@关甲> <2/@刷甲> <3/@开甲>
+
+        [@关甲]
+        #ACT
+        DELDLG 甲
+
+        [@刷甲]
+        #ACT
+        REFRESHDLG 甲
+
+        [@开甲]
+        #ACT
+        ADDDLG 甲 0 -1 0 10:20 0:0 0 @甲
+
+        [@跳仓库]
+        #ACT
+        GOTO @STORAGE
+
+        [@跳填字]
+        #ACT
+        GOTO @@InputString1
+
+        [@InputString1]
+        #ACT
+        LOCALMESSAGE "QA-PANEL:填了<$STR(S1)>" System
+
+        [@InputString2]
+        #ACT
+        GOTO @填完跳
+
+        [@填完跳]
+        #ACT
+        LOCALMESSAGE "QA-PANEL:填完跳到了" System
+        #SAY
+        填完的字
+
+        [@晚]
+        #ACT
+        DELAYGOTO 1 @晚到
+
+        [@晚到]
+        #ACT
+        GOTO @晚到二
+
+        [@晚到二]
+        #ACT
+        LOCALMESSAGE "QA-PANEL:晚到了" System
+        #SAY
+        晚到的字
+
+        [@二页]
+        #SAY
+        甲二页
+        <回/@甲>
+
+        [@序]
+        #ACT
+        GOTO @序跳
+        REFRESHDLG 甲 @空面
+        LOCALMESSAGE "QA-PANEL:序末" System
+
+        [@序跳]
+        #ACT
+        LOCALMESSAGE "QA-PANEL:序跳" System
+
+        [@空面]
+        #SAY
+        空面
+        <回/@甲>
+
+        [@收不到]
+        #ACT
+        GOTO @给钱
+        REFRESHDLG 甲 @空面
+        TAKE 金币 999999999
+
+        [@给钱]
+        #ACT
+        LOCALMESSAGE "QA-PANEL:给钱页跑了" System
+
+        [@死跳]
+        #ACT
+        KILL
+        GOTO @死后
+
+        [@死后]
+        #ACT
+        LOCALMESSAGE "QA-PANEL:死后页跑了" System
+
+        [@外]
+        #ACT
+        CALL PanelExt
+
+        """;
+
+    [Scenario(1693, "脚本面板：跳转、填字、收不到、关掉以后、死了、别的脚本里的页")]
+    public static async Task<string> ScriptPanelEdges(string root, string evidence, CancellationToken token)
+    {
+        const int port = Lab.FirstPort;
+        string report = Path.Combine(evidence, "脚本面板细处");
+        await using var lab = new Lab(root, report);
+        await lab.Start(port, token, "et-routes");
+        await lab.Stop();
+        string folder = lab.NodeDirectory(port), config = Path.Combine(folder, "Configs", "ScriptPanels.ini");
+        // 公共菜单互相连着的几百页：开着面板开服也要很快
+        var many = new StringBuilder(PanelEdgePages);
+        for (int i = 0; i < 600; i++)
+        {
+            many.Append($"[@活动{i}]\r\n#IF\r\nCHECKLEVELEX > 1\r\n#SAY\r\n第{i}页\r\n<返回/@活动{i % 20}>\r\n");
+            for (int k = 0; i < 20 && k < 20; k++) many.Append($"<去{k}/@活动{i * 20 + k}>\r\n");
+            many.Append("\r\n");
+        }
+        File.AppendAllText(Path.Combine(folder, "Envir", "NPCs", "00Default.txt"), "\r\n\r\n" + many, new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(folder, "Envir", "NPCs", "PanelExt.txt"), "[@MAIN]\r\n#SAY\r\n外部首页\r\n<下一页/@外部二>\r\n\r\n[@外部二]\r\n#SAY\r\n外部二页\r\n", new UTF8Encoding(false));
+        File.WriteAllText(config, File.ReadAllText(config).Replace("Enabled=False", "Enabled=True"), new UTF8Encoding(false));
+        string setup = Path.Combine(folder, "Configs", "Setup.ini");
+        File.WriteAllText(setup, File.ReadAllText(setup).Replace("AllowObserve=False", "AllowObserve=True"));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await lab.Start(port, token, "resume-node");
+        long started = watch.ElapsedMilliseconds;
+
+        using var bot = await Join(1, port, true, token, uiVersion: C.ClientVersion.ScriptPanelVersion);
+        using var old = await Join(2, port, true, token, uiVersion: C.ClientVersion.EightItemBoxVersion);
+        await bot.Chat("@ALLOWOBSERVE", token);
+        await Task.Delay(300, token);
+        await old.Send(new C.Observe { Name = bot.Name }, token);
+        await Task.Delay(500, token);
+
+        await bot.Chat("@RevOpen", token);
+        var one = await Panel("甲");
+        var two = await Panel("乙");
+
+        await Click(one, "@跳仓库");
+        await bot.Expect<S.NPCStorage>(token);
+        await Click(one, "@跳填字");
+        var ask = await bot.Expect<S.NPCRequestInput>(token);
+        await bot.Send(new C.NPCConfirmInput { NPCID = ask.NPCID, PageName = ask.PageName, Value = "大雄" }, token);
+        await Heard("填了大雄");
+
+        await Click(one, "@外");
+        Check.That((await Panel("甲")).Lines[0] == "外部首页", "别的脚本里的页没有放进面板");
+        await Click(one, "@外部二");
+        Check.That((await Panel("甲")).Lines[0] == "外部二页", "别的脚本里的页，上面的链接点不动");
+
+        await Click(two, "@开甲");
+        await Panel("甲");
+        await Click(one, "@序");
+        await Heard("序末");
+        await Heard("序跳");
+        Check.That((await Panel("甲")).Lines[0] == "空面", "跳转以后换的内容不对");
+        await Click(two, "@开甲");
+        await Panel("甲");
+        await Click(one, "@收不到");
+        await Panel("甲");
+        await Silent("给钱页跑了", 600, "钱没收到，前面排的 GOTO 还是跑了");
+
+        // 普通对话开着，面板关掉以后才到的页：照样跑完，不弹字，也不动普通对话
+        await Click(two, "@开甲");
+        await Panel("甲");
+        await bot.Chat("@RevTalk", token);
+        uint npc = (await bot.Expect<S.NPCUpdate>(token)).NPCID;
+        await bot.Expect<S.NPCResponse>(token, p => p.Page.Contains("普通对话"));
+        await Drain();
+        await Click(one, "@晚");
+        await Click(two, "@关甲");
+        Check.That(!(await Panel("甲")).Open, "没关掉");
+        await Heard("晚到了");
+        await Untouched("晚到的页");
+        await Click(two, "@开甲");
+        one = await Panel("甲");
+        await Click(one, "@@InputString2");
+        ask = await bot.Expect<S.NPCRequestInput>(token);
+        await Click(two, "@关甲");
+        await Panel("甲");
+        await bot.Send(new C.NPCConfirmInput { NPCID = ask.NPCID, PageName = ask.PageName, Value = "x" }, token);
+        await Heard("填完跳到了");
+        await Untouched("填完字的页");
+
+        await Click(two, "@开甲");
+        one = await Panel("甲");
+        await Click(one, "@死跳");
+        await bot.Expect<S.Death>(token);
+        await Silent("死后页跑了", 600, "人死了，后面的 GOTO 还是跑了");
+
+        await old.Ping(token);
+        Check.That(!old.HasBuffered<S.ScriptPanel>(_ => true) && old.ClosedReason == null, "旁观的老客户端收到了面板");
+        return $"跳仓库、跳填字都照常；别的脚本里的页能接着点；收不到钱不跑后面的；面板关掉以后到的页跑完不弹字，也不动普通对话；人死了不接着跑；旁观的人收不到；600 页互相连着，开服 {started / 1000.0:0.0} 秒";
+
+        async Task Untouched(string what)
+        {
+            await Task.Delay(400, token);
+            await bot.Ping(token);
+            Check.That(!bot.HasBuffered<S.NPCResponse>(_ => true) && !bot.HasBuffered<S.ScriptPanel>(_ => true), what + "动了普通对话，或者又弹出了面板");
+            await bot.Select(npc, "@接着说", token);
+            await bot.Expect<S.NPCResponse>(token, p => p.Page.Contains("普通对话第二页"));
+            await Drain();
+        }
+        async Task Drain()
+        {
+            await bot.Ping(token);
+            while (bot.HasBuffered<S.NPCResponse>(_ => true)) await bot.Expect<S.NPCResponse>(token);
+        }
+        async Task Silent(string text, int wait, string wrong)
+        {
+            await Task.Delay(wait, token);
+            await bot.Ping(token);
+            Check.That(!bot.HasBuffered<S.Chat>(chat => chat.Message == "QA-PANEL:" + text), wrong);
+        }
+        Task<S.ScriptPanel> Panel(string name) => bot.Expect<S.ScriptPanel>(token, panel => panel.Name == name);
+        Task Heard(string text) => bot.Expect<S.Chat>(token, chat => chat.Message == "QA-PANEL:" + text);
+        async Task Click(S.ScriptPanel panel, string link)
+        {
+            await Task.Delay(250, token);
+            await bot.Send(new C.ScriptPanelClick { Name = panel.Name, Instance = panel.Instance, Link = link }, token);
+        }
+    }
+
     [Scenario(1692, "脚本面板：同时挂多个、单独换内容、单独关，不顶掉正开着的对话")]
     public static async Task<string> ScriptPanelsTogether(string root, string evidence, CancellationToken token)
     {
@@ -339,7 +580,7 @@ internal static partial class Scenarios
             await back.Expect<S.NPCStorage>(token);
         }
 
-        var missing = await Logged("已经挂了 3 个面板", "图片文件序号 7 不知道是哪个图库", "图号「一」不对", "坐标要写成", "位置「20」还挂不了", "找不到 @没写的页", "套了超过", "放不了输入框");
+        var missing = await Logged("已经挂了 3 个面板", "图片文件序号 7 不知道是哪个图库", "图号「一」不对", "坐标要写成", "位置「20」还挂不了", "找不到 @没写的页", "又让它从头跑一遍", "放不了输入框");
         Check.That(missing.Length == 0, "没有写进日志：" + string.Join("、", missing));
         return "三个面板一起挂，互不顶掉，也不动正开着的对话；链接、跳转、延时、填字都留在自己的面板里；能单独换内容、换图、关掉；换地图还在，重进没有残影；" +
             "第四个按上限拦下，编造的点击不算数；没打开时和老客户端一个包都不发";

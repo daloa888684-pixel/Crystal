@@ -21,13 +21,20 @@ public static class ScriptPanels
     internal const int MostPanels = 50;
     internal static string IniPath => Path.Combine(Settings.ConfigPath, "ScriptPanels.ini");
 
-    internal sealed record Target(string Name, int Instance);
+    /// <summary>某个面板跑的某一次。跳转带着它走，当场的只归排它的那一次接着跑，过后的按名字和号找面板。</summary>
+    internal sealed class Target(string name, int instance, string page, Target outer)
+    {
+        internal readonly string Name = name, Page = page;
+        internal readonly int Instance = instance;
+        internal readonly Target Outer = outer;
+    }
 
     private sealed class Panel
     {
         internal S.ScriptPanel Frame;  //现在该是什么样
         internal S.ScriptPanel Sent;   //客户端上是什么样
-        internal string Page;
+        internal string Page;          //REFRESHDLG 不写页时重跑哪一页
+        internal int Script;           //现在这些字来自哪个脚本，链接也在那里找
         internal List<string> Links = new();
     }
 
@@ -81,7 +88,7 @@ public static class ScriptPanels
                 string name = ini.ReadString(LibrarySection, i.ToString(), "", false).Trim();
                 if (name.Length == 0) continue;
                 if (ValidLibrary(name)) map[i.ToString()] = name;
-                else ConfigReport.Bad(IniPath, LibrarySection, i.ToString(), "图库名不能带斜杠、空格，也不能太长", "不用这一条");
+                else ConfigReport.Bad(IniPath, LibrarySection, i.ToString(), "图库名不能带空格和点，也不能太长", "不用这一条");
             }
             libraries = map;
             Enabled = ini.ReadBoolean(Section, "Enabled", false);
@@ -109,7 +116,7 @@ public static class ScriptPanels
         """;
 
     private static bool ValidLibrary(string name) => name.Length is > 0 and <= S.ScriptPanel.MaxLibrary &&
-        name.All(c => char.IsLetterOrDigit(c) || c is '_' or '-');
+        name.Split('\\', '/').All(part => part.Length > 0 && part.All(c => char.IsLetterOrDigit(c) || c is '_' or '-'));
 
     private static bool TryPair(string text, out short first, out short second)
     {
@@ -167,15 +174,22 @@ public static class ScriptPanels
         }
         open.TryGetValue(name, out var panel);
 
-        if (command == "REFRESHDLG")
+        string page = command == "ADDDLG" ? args[8] : args.Length > 2 ? args[2] : panel?.Page;
+        if (command == "REFRESHDLG" && panel == null) return; //没开着就没有可刷新的，不算错
+        S.ScriptPanel frame = null;
+        if (command == "ADDDLG" && !TryFrame(name, args, out frame)) return;
+        if (!Envir.Main.DefaultNPC.HasPanelPage(page))
         {
-            if (panel == null) return; //没开着就没有可刷新的，不算错
-            if (args.Length > 2) panel.Page = args[2];
-            Show(player, open, name, panel, panel.Page, isNew: false);
+            Problem($"默认脚本里找不到 {page} 这一页，面板「{name}」没有内容可放");
             return;
         }
+        for (var outer = Running(player); outer != null; outer = outer.Outer)
+            if (outer.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && outer.Page.Equals(page, StringComparison.OrdinalIgnoreCase))
+            {
+                Problem($"{page} 这一页正在面板「{name}」里跑，又让它从头跑一遍，到此为止。请检查有没有自己开自己");
+                return;
+            }
 
-        if (!TryFrame(name, args, out var frame)) return;
         bool isNew = panel == null;
         if (isNew && open.Count >= limit)
         {
@@ -183,11 +197,16 @@ public static class ScriptPanels
             return;
         }
         panel ??= open[name] = new Panel();
-        frame.Instance = panel.Frame?.Instance ?? ++lastInstance;
-        frame.Lines = panel.Frame?.Lines ?? frame.Lines;
-        panel.Frame = frame;
-        panel.Page = args[8];
-        Show(player, open, name, panel, panel.Page, isNew);
+        if (frame != null)
+        {
+            frame.Instance = panel.Frame?.Instance ?? ++lastInstance;
+            frame.Lines = panel.Frame?.Lines ?? frame.Lines;
+            panel.Frame = frame;
+        }
+        panel.Page = page;
+        Run(player, name, panel.Frame.Instance, panel, Envir.Main.DefaultNPC, page);
+        // 出错了没跑完的新面板不占名额
+        if (isNew && panel.Sent == null && open.GetValueOrDefault(name) == panel) open.Remove(name);
     }
 
     private static bool TryFrame(string name, string[] args, out S.ScriptPanel frame)
@@ -229,59 +248,78 @@ public static class ScriptPanels
         return true;
     }
 
-    private static void Show(PlayerObject player, Dictionary<string, Panel> open, string name, Panel panel, string page, bool isNew)
-    {
-        if (Run(player, open, name, panel, Envir.Main.DefaultNPC, page)) return;
-        if (isNew && open.GetValueOrDefault(name) == panel) open.Remove(name);
-        Problem($"默认脚本里找不到 {page} 这一页，面板「{name}」没有内容可放");
-    }
-
-    /// <summary>跑一页，把它的字放进这个面板。返回有没有这一页。</summary>
-    private static bool Run(PlayerObject player, Dictionary<string, Panel> open, string name, Panel panel, NPCScript script, string page)
+    /// <summary>
+    /// 跑一页，把它的字放进这个面板。panel 是空的：面板已经关了，照样跑完，字不弹出来。
+    /// 返回有没有这一页。typed：玩家刚填完字，不用再问一遍。
+    /// </summary>
+    private static bool Run(PlayerObject player, string name, int instance, Panel panel, NPCScript script, string page, bool typed = false)
     {
         var outer = running;
         if (outer.Depth >= Depth)
         {
-            Problem($"面板里又开面板，套了超过 {Depth} 层，到此为止。请检查有没有自己开自己");
+            Problem($"面板里又开面板，套了超过 {Depth} 层，到此为止");
             return true;
         }
 
-        int instance = panel.Frame.Instance;
-        running = (player, new Target(name, instance), outer.Depth + 1);
+        var target = new Target(name, instance, page, outer.Player == player ? outer.Panel : null);
+        running = (player, target, outer.Depth + 1);
+        bool worked = false;
         try
         {
-            if (!script.RunPanelPage(player, page, out var speech, out var links)) return false;
-            Take(speech, links);
+            if (!Enter(script, page, typed)) return false;
             // 当场跳转的页接着跑完再发，免得先闪一下空面板
-            while (NextJump(player, running.Panel) is { } jump)
+            while (NextJump(player, target) is { } jump)
             {
+                if (player.Dead && jump.ScriptOrigin != null)
+                {
+                    jump.Time = Envir.Main.Time + 1000; // 和普通对话一样，先留着，复活以后再跑
+                    player.ActionList.Add(jump);
+                    continue;
+                }
+                if (player.Dead && !jump.AllowDeadNpc) continue;
                 using var resumed = ScriptRun.Resume(player, jump);
-                if (jump.ScriptRun?.Stopped == true || !Envir.Main.Scripts.TryGetValue((int)jump.Params[1], out var target)) continue;
-                if (target.RunPanelPage(player, (string)jump.Params[2], out speech, out links)) Take(speech, links);
+                if (jump.ScriptRun?.Stopped == true || !Envir.Main.Scripts.TryGetValue((int)jump.Params[1], out var home)) continue;
+                string next = (string)jump.Params[2];
+                if (!Enter(home, next, false))
+                    ScriptRun.Write(new ScriptPoint(home.FileName + ".txt", 0, next), $"面板「{name}」里的跳转找不到页面 {next}");
             }
         }
         finally { running = outer; }
 
         // 页里自己把它关了，或者关了又重开，就不归这一次管了
-        if (open.GetValueOrDefault(name) != panel || panel.Frame.Instance != instance) return true;
-        Send(player, panel);
+        if (worked && Current() != null) Send(player, panel);
         return true;
 
-        void Take(List<string> speech, List<string> links)
+        Panel Current() => panel != null && panel.Frame.Instance == instance && Sessions.TryGetValue(player, out var session) &&
+            session.Open.GetValueOrDefault(name) == panel ? panel : null;
+
+        bool Enter(NPCScript home, string link, bool answered)
         {
+            string bare = link.Trim('[', ']');
+            if (!answered && bare.StartsWith("@@"))
+            {
+                worked = true;
+                if (panel != null) home.RequestPanelInput(player, target, bare);
+                return true;
+            }
+            if (panel != null && home.OpenPanelService(player, bare)) return worked = true;
+            if (!home.RunPanelPage(player, link, out var speech, out var links)) return false;
+            worked |= speech != null;
             // 没写 #SAY 的页只做事，面板上原来的字留着
-            if (speech == null || speech.Count == 0 || open.GetValueOrDefault(name) != panel) return;
+            if (speech is not { Count: > 0 } || Current() == null) return true;
             panel.Frame.Lines = Clean(speech, name);
             panel.Links = links;
+            panel.Script = home.ScriptID;
+            return true;
         }
     }
 
-    private static DelayedAction NextJump(PlayerObject player, Target panel)
+    private static DelayedAction NextJump(PlayerObject player, Target target)
     {
         for (int i = 0; i < player.ActionList.Count; i++)
         {
             var action = player.ActionList[i];
-            if (action.Type != DelayedType.NPC || action.ScriptPanel != panel || action.Time > Envir.Main.Time || action.Params.Length != 3) continue;
+            if (action.Type != DelayedType.NPC || action.ScriptPanel != target || action.Time > Envir.Main.Time || action.Params.Length != 3) continue;
             player.ActionList.RemoveAt(i--);
             if (!action.FlaggedToRemove) return action;
         }
@@ -338,13 +376,12 @@ public static class ScriptPanels
         if (panel.Sent != null) player.Enqueue(new S.ScriptPanel { Name = panel.Frame.Name });
     }
 
-    /// <summary>延时到点的页。面板还在就放进去；已经关了，照原来没有面板的规矩跑，但字不弹出来。</summary>
-    internal static bool Resume(PlayerObject player, Target target, NPCScript script, string page)
+    /// <summary>延时到点的页、填完字的页。面板还在就放进去；已经关了照样跑完，只是字不弹出来，也不动玩家开着的对话。</summary>
+    internal static bool Resume(PlayerObject player, Target target, NPCScript script, string page, bool typed = false)
     {
-        if (!Sessions.TryGetValue(player, out var session)) return false;
-        if (session.Open.TryGetValue(target.Name, out var panel) && panel.Frame.Instance == target.Instance)
-            return Run(player, session.Open, target.Name, panel, script, page);
-        return script.RunPanelPage(player, page, out _, out _);
+        Panel panel = null;
+        if (Sessions.TryGetValue(player, out var session) && session.Open.TryGetValue(target.Name, out var open) && open.Frame.Instance == target.Instance) panel = open;
+        return Run(player, target.Name, target.Instance, panel, script, page, typed);
     }
 
     internal static void Click(PlayerObject player, C.ScriptPanelClick packet)
@@ -358,21 +395,15 @@ public static class ScriptPanels
         if (now < session.NextClick) return;
         session.NextClick = now + clickMs;
 
-        if (link.Equals("@exit", StringComparison.OrdinalIgnoreCase) || link.Equals("@close", StringComparison.OrdinalIgnoreCase) && !Envir.Main.DefaultNPC.HasFlowPage("[@CLOSE]"))
+        if (link.Equals("@exit", StringComparison.OrdinalIgnoreCase) || link.Equals("@close", StringComparison.OrdinalIgnoreCase) && !(Envir.Main.Scripts.GetValueOrDefault(panel.Script)?.HasFlowPage("[@CLOSE]") == true))
         {
             Close(player, session.Open, packet.Name);
             return;
         }
 
-        var script = Envir.Main.DefaultNPC;
+        if (!Envir.Main.Scripts.TryGetValue(panel.Script, out var script)) return;
         ScriptTriggers.ForgetLinks(player); //每次点击，关联物品从头算，和点 NPC 对话一样
-        if (link.StartsWith("@@"))
-        {
-            script.RequestPanelInput(player, new Target(packet.Name, packet.Instance), link);
-            return;
-        }
-        if (script.OpenPanelService(player, link)) return;
-        if (!Run(player, session.Open, packet.Name, panel, script, link))
+        if (!Run(player, panel.Frame.Name, packet.Instance, panel, script, link))
         {
             ScriptRun.Write(new ScriptPoint(script.FileName + ".txt", 0, link), $"面板「{packet.Name}」的链接找不到可执行的页面 {link}");
             player.ReceiveChat("这个功能还没开", ChatType.System);

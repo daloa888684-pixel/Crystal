@@ -54,6 +54,7 @@ public sealed class NpcImageRef
     public string Library;
     public int Index = -1;
     public string File;
+    public bool SkinFirst; //脚本面板里的图：界面套自带的图库先找
 
     public bool IsFile => !string.IsNullOrEmpty(File);
 

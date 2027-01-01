@@ -354,7 +354,7 @@ namespace Server.MirObjects
         }
 
 
-        private List<NPCPage> ParsePages(IList<string> lines, string key = MainKey, bool literalKey = false)
+        private List<NPCPage> ParsePages(IList<string> lines, string key = MainKey, bool literalKey = false, bool onlyNew = false)
         {
             List<NPCPage> pages = new List<NPCPage>();
             List<string> buttons = new List<string>();
@@ -378,6 +378,8 @@ namespace Server.MirObjects
                 bool match = pages.Any(t => t.Key.ToUpper() == section.ToUpper());
 
                 if (match) continue;
+                // 已经收过的页不重新解析，不然公共菜单连来连去，页一多开服要几分钟（claude/script-panels）
+                if (onlyNew && NPCPages.Any(known => string.Equals(known.Key, section, StringComparison.OrdinalIgnoreCase))) continue;
 
                 page = ParsePage(lines, section);
                 //GOM 的 <名字/@页(1,2)> 跳到 [@页]，这一页可能只有带参数的按钮指过来（claude/gom-cmd3-values）

@@ -265,6 +265,14 @@ internal static class DialogTests
         var hooked = Panels(hang.Replace("30:40 0 @", "30:40 18 @").Replace("#SAY\n普通", "ADDDLG 2 1 101 0 1:1 1:1 9 @没有\n#SAY\n普通"), content);
         check("面板：挂不了的位置只跳过显示，缺页点名", Page(hooked, "甲-3", "@main").Contains("; [仅跳过显示] ADDDLG 1") && hooked.Findings.Any(f => f.Name == "ADDDLG" && f.Outcome == Outcome.No && f.Note.Contains("18")) &&
             hooked.Missing.Any(m => m.Name == "[@没有]"), Page(hooked, "甲-3", "@main"));
+        check("面板：坐标大到装不下也不停", Panels(hang.Replace("30:40", "99999999999:1"), content).Findings.Any(f => f.Name == "ADDDLG" && f.Outcome == Outcome.No), "");
+        var both = Panels(hang, content.Replace("级别不够", "级别不够<去/@共用>") + "[@共用]\n共用的话<&Text:格:5:5>\n[@PlayLevelUp]\n#SAY\n<看/@共用>\n");
+        check("面板：普通对话也点得到的页不套面板", !Page(both, "00Default", "@共用").Contains("bg=1") && Said(both, "@领").Contains("bg=1") && both.Windows.Any(w => w.What == "面板和普通对话共用一页"), Page(both, "00Default", "@共用"));
+        // 同一次打开程序接连扫两个：先扫的开过面板，后扫的触发页照样改名
+        const string levelled = "[@StdModeFunc7]\n#SAY\n升了\n";
+        string clean = string.Join("\n", Panels("[@main]\n好\n", levelled).Output.Select(o => o.Key + o.Value));
+        Panels(hang, content);
+        check("面板：扫完一个带面板的，再扫别的结果不变", string.Join("\n", Panels("[@main]\n好\n", levelled).Output.Select(o => o.Key + o.Value)) == clean && clean.Contains("[@_UseItem(7)]"), clean);
         check("面板：没用到就不写开关", !Whole("[@main]\n好\n").Output.ContainsKey("Configs/ScriptPanels.ini"), "");
 
         // 转好的再转一次，对话一个字不变

@@ -8,6 +8,7 @@ namespace ServerPackets
     {
         public const int MaxLines = 100, MaxName = 20, MaxCharacters = 20000, MaxLibrary = 40;
         public override short Index => (short)ServerPacketIds.ScriptPanel;
+        public override bool Observable => false; //旁观的人不挂，也不看他是不是老客户端
 
         public string Name = string.Empty;
         public int Instance;

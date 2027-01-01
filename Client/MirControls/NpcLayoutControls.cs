@@ -28,11 +28,11 @@ namespace Client.MirControls
         /// <summary>按名字找客户端的图片库（Libraries 里的公开字段名，不分大小写，比如 Prguse、Prguse2、Prguse3、UI_32bit、Title、Items、MagIcon）。</summary>
         private static readonly FieldInfo FileNameField = typeof(MLibrary).GetField("_fileName", BindingFlags.NonPublic | BindingFlags.Instance);
 
-        public static MLibrary GetLibrary(string name)
+        /// <param name="skinFirst">脚本面板：界面套自带的图库先找，脚本里写版本原来的图库名就能用（claude/script-panels）。别的地方还是先找客户端自己的，同名的不换。</param>
+        public static MLibrary GetLibrary(string name, bool skinFirst = false)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;
-            // 界面套自带的图库先找，脚本里写版本原来的图库名就能用（claude/script-panels）
-            if (InterfaceImages.Current?.Pictures?.Find(name.Trim()) is { } skin) return skin;
+            if (skinFirst && InterfaceImages.Current?.Pictures?.Find(name.Trim()) is { } skin) return skin;
 
             if (_libraries == null)
             {
@@ -55,8 +55,8 @@ namespace Client.MirControls
                 _libraries = map;
             }
 
-            _libraries.TryGetValue(name.Trim(), out MLibrary result);
-            return result;
+            if (_libraries.TryGetValue(name.Trim(), out MLibrary result)) return result;
+            return InterfaceImages.Current?.Pictures?.Find(name.Trim());
         }
 
         public static Size GetSize(NpcImageRef image)
@@ -69,7 +69,7 @@ namespace Client.MirControls
                 return tex == null ? Size.Empty : tex.Size;
             }
 
-            MLibrary lib = GetLibrary(image.Library);
+            MLibrary lib = GetLibrary(image.Library, image.SkinFirst);
             if (lib == null) return Size.Empty;
             return lib.GetSize(image.Index);
         }
@@ -91,7 +91,7 @@ namespace Client.MirControls
                 return;
             }
 
-            MLibrary lib = GetLibrary(image.Library);
+            MLibrary lib = GetLibrary(image.Library, image.SkinFirst);
             if (lib == null) return;
             lib.Draw(image.Index, location, Color.White, false, opacity);
         }
@@ -108,11 +108,11 @@ namespace Client.MirControls
                 return;
             }
 
-            GetLibrary(image.Library)?.Draw(image.Index, from, to, opacity);
+            GetLibrary(image.Library, image.SkinFirst)?.Draw(image.Index, from, to, opacity);
         }
 
         public static Point GetOffSet(NpcImageRef image) =>
-            image == null || image.IsFile ? Point.Empty : GetLibrary(image.Library)?.GetOffSet(image.Index) ?? Point.Empty;
+            image == null || image.IsFile ? Point.Empty : GetLibrary(image.Library, image.SkinFirst)?.GetOffSet(image.Index) ?? Point.Empty;
 
         private static FileTexture GetFile(string relative)
         {
