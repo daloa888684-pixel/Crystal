@@ -13,11 +13,13 @@ internal sealed class MainForm : Form
     private readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, ShowItemToolTips = true };
     private readonly ProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 6, Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 0 };
     private readonly Button _start = MakeButton("重新检查"), _openReport = MakeButton("看报告"), _openFolder = MakeButton("打开结果文件夹");
+    private readonly Button _quickThis = MakeButton("一键转这个版本");
     private readonly TabControl _pages = new() { Dock = DockStyle.Fill };
     private readonly ImportPage _import = new() { Dock = DockStyle.Fill };
     private readonly QuickPage _quick = new() { Dock = DockStyle.Fill };
     private bool _busy;
     private string _report = "";
+    private string _checkedVersion = "";
 
     public MainForm(string? start)
     {
@@ -97,14 +99,19 @@ internal sealed class MainForm : Form
         _start.Click += async (_, _) => await ScanAsync(_source.Text);
         _openReport.Click += (_, _) => Open(_report);
         _openFolder.Click += (_, _) => Open(Path.GetDirectoryName(_report) ?? "");
+        _quickThis.Click += (_, _) =>
+        {
+            _quick.Version = _checkedVersion;
+            _pages.SelectedIndex = 2;
+        };
         _openReport.Font = new Font(Font, FontStyle.Bold);
-        _openReport.Enabled = _openFolder.Enabled = false;
+        _openReport.Enabled = _openFolder.Enabled = _quickThis.Enabled = false;
 
         foreach (var (title, width) in new[] { ("不支持的（影响大的在前面）", 220), ("次数", 60), ("文件", 60), ("原因", 460) }) _list.Columns.Add(title, LogicalToDeviceUnits(width));
         _list.Resize += (_, _) => _list.Columns[3].Width = Math.Max(120, _list.ClientSize.Width - _list.Columns[0].Width - _list.Columns[1].Width - _list.Columns[2].Width - 4);
 
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
-        buttons.Controls.AddRange([_openReport, _openFolder, _start]);
+        buttons.Controls.AddRange([_quickThis, _openReport, _openFolder, _start]);
         var bottom = new TableLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, ColumnCount = 1 };
         bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bottom.Controls.Add(_progress);
@@ -148,6 +155,7 @@ internal sealed class MainForm : Form
         if (_output.Text.Trim().Length == 0 || _output.Text == _suggested || Directory.Exists(_output.Text)) _output.Text = _suggested = SafeDefault(source);
         string output = _output.Text.Trim().Trim('"'), pictures = _pictures.Text.Trim().Trim('"');
 
+        _checkedVersion = "";
         Busy(true);
         _list.Items.Clear();
         _report = "";
@@ -164,6 +172,7 @@ internal sealed class MainForm : Form
             _report = report;
             _import.Version = source;
             _quick.Version = source;
+            _checkedVersion = result.Checks.CanStart ? source : "";
             ShowResult(result);
         }
         catch (UserException error) { Show("没有检查成", error.Message, Color.Firebrick); }
@@ -197,6 +206,7 @@ internal sealed class MainForm : Form
         _busy = busy;
         foreach (Control control in new Control[] { _source, _output, _pictures, _pickSource, _pickOutput, _pickPictures, _start }) control.Enabled = !busy;
         _openReport.Enabled = _openFolder.Enabled = !busy && _report.Length > 0;
+        _quickThis.Enabled = !busy && _checkedVersion.Length > 0;
         _progress.MarqueeAnimationSpeed = busy ? 30 : 0;
         _progress.Visible = busy;
     }

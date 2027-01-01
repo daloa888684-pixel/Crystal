@@ -36,7 +36,7 @@ public static class QuickTrial
         }
     }
 
-    private static async Task<int> Run(QuickFolders job)
+    internal static async Task<int> Run(QuickFolders job, QuickHost.WalkCheck? verify = null)
     {
         var state = job.State;
         state.Attempt++;
@@ -85,7 +85,9 @@ public static class QuickTrial
                 if (Path.Exists(job.CopyRoot)) throw new UserException("搬入目录已有内容，请另用新目录。");
                 var moved = Importer.RunFresh(scan, job.CopyRoot, Console.WriteLine);
                 ImportReport.Write(moved, quick: true);
-                state.Missing = QuickResult.Issues(moved.Checks, scan).Concat(ImportReport.First(moved)).Distinct().ToList();
+                state.Missing = QuickResult.Issues(moved.Checks, scan).Concat(ImportReport.First(moved))
+                    .Concat(moved.Remarks.Where(r => r.Kind == "称号" && r.Skipped).Select(r => r.Text))
+                    .Distinct().ToList();
                 var verdict = ImportReport.Conclusion(moved);
                 if (!verdict.Good || moved.TestServer != job.Server)
                     throw new UserException(verdict.Title + "。" + verdict.Text);
@@ -96,7 +98,7 @@ public static class QuickTrial
                 state.Step = QuickStep.Start;
                 job.Save();
             }
-            await QuickHost.Visit(job, ReportStep);
+            await QuickHost.Visit(job, ReportStep, verify);
             state.Step = QuickStep.Finished;
         }
         catch (Exception e)

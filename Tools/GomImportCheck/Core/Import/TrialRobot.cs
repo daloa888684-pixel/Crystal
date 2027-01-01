@@ -33,7 +33,7 @@ namespace GomImportCheck.Import
     internal static class TrialRobot
     {
         internal static async Task Play(int port, Func<string, CancellationToken, Task<QuickHost.Reply>> ask,
-            Action<string> report, CancellationToken token)
+            Action<string> report, CancellationToken token, QuickHost.WalkCheck? verify)
         {
             Packet.IsServer = false;
             using var bot = new Bot();
@@ -83,6 +83,11 @@ namespace GomImportCheck.Import
                 var prey = await ask("怪", token);
                 await bot.Until(() => bot.Monsters.ContainsKey(prey.Target), token);
                 await Fight(bot, bot.Monsters[prey.Target].Name, report, token, prey.Target);
+                if (verify != null)
+                {
+                    action = "核对样例称号、换物和任务";
+                    await verify(bot, ask, report, token);
+                }
             }
             catch (Exception e) when (e is not UserException)
             {

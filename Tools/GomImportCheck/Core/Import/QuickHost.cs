@@ -18,7 +18,10 @@ internal static class QuickHost
     internal sealed record Reply(string Error = "", int Port = 0, uint Target = 0, uint Gold = 0,
         long Count = 0, string Note = "", int[]? Goods = null);
 
-    internal static async Task Visit(QuickFolders job, Action<string> report)
+    internal delegate Task WalkCheck(Regression.Bot bot, Func<string, CancellationToken, Task<Reply>> ask,
+        Action<string> report, CancellationToken token);
+
+    internal static async Task Visit(QuickFolders job, Action<string> report, WalkCheck? verify)
     {
         var state = job.State;
         var child = new ProcessStartInfo(Environment.ProcessPath!)
@@ -51,7 +54,7 @@ internal static class QuickHost
             state.Step = QuickStep.Play;
             job.Save();
             using var playing = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-            await TrialRobot.Play(ready.Port, Ask, report, playing.Token);
+            await TrialRobot.Play(ready.Port, Ask, report, playing.Token, verify);
             walked = true;
         }
         finally

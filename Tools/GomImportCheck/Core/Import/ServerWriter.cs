@@ -64,6 +64,7 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress,
             Edits(building);
             Maps(building);
             MapTitles(building);
+            if (isolated) ImportPlainTitles(building);
             SwitchOff(building);
             GameVersion.Mark(building);
             Directory.Move(building, _target);
@@ -87,6 +88,51 @@ internal sealed class ServerWriter(ImportResult result, Action<string> progress,
             result.Remarks.Add(new("设置", name, $"测试服里关掉了{what}，免得和正式服抢。真要在测试服里试，把 Enabled 改回 True", false));
         }
     }
+
+
+    private void ImportPlainTitles(string root)
+    {
+        const string file = "Titles.txt";
+        string? source = result.Scan.Version.Find(file);
+        if (source == null && !result.Scan.Findings.Any(f => f.Name is "CONFERTITLE" or "GIVETITLE" or "CHECKTITLE" or "WEARTITLE"))
+            return;
+        if (source == null)
+        {
+            Missing("缺少可读称号表。请核对 NPC 用的称号编号，或把无属性的称号按“编号|名称”放到 Envir/Titles.txt。");
+            return;
+        }
+
+        TextFile text = TextFile.Read(source, file);
+        if (text.State != FileState.Normal)
+        {
+            Missing("Envir/Titles.txt 读不出来。请提供文本格式的称号表。");
+            return;
+        }
+        var rows = new List<string>();
+        var ids = new HashSet<short>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < text.Lines.Length; i++)
+        {
+            string line = text.Lines[i].Trim();
+            if (line.Length == 0 || line[0] is ';' or '#' || line.StartsWith("//")) continue;
+            string[] cells = line.Split('|', StringSplitOptions.TrimEntries);
+            if (cells is not [var number, var name] || !short.TryParse(number, out short id) || id <= 0 ||
+                name.Length is < 1 or > 64 || name.Any(char.IsControl) || name.Contains('<') || name.Contains('>') ||
+                !ids.Add(id) || !names.Add(name))
+            {
+                Missing($"Envir/Titles.txt 第 {i + 1} 行需用唯一的正编号和称号名。带属性的旧表请核对后补到测试服 Configs/Titles.txt。");
+                return;
+            }
+            rows.Add($"{id}|{name}");
+        }
+
+        if (rows.Count == 0) { Missing("Envir/Titles.txt 没有可用称号。请补编号和名称。"); return; }
+        Put(Path.Combine(root, "Configs", file), string.Join("\r\n", rows) + "\r\n");
+        progress($"已带入 {rows.Count} 条文本称号定义。");
+
+        void Missing(string text) => result.Remarks.Add(new("称号", file, text, true));
+    }
+
 
     private static void Copy(string from, string to)
     {
