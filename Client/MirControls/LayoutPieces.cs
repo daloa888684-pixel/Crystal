@@ -389,10 +389,11 @@ internal static class LayoutValues
             "地图" => scene.MapControl?.Title ?? "",
             "坐标" => $"{user.CurrentLocation.X}:{user.CurrentLocation.Y}",
             "攻击模式" => scene.MainDialog?.AModeLabel?.Text ?? "",
-            _ => null
+            _ => scene.CurrencyText(name) ?? (Known.Contains(name) ? "0" : null)
         };
     }
 
     private static readonly HashSet<string> Known = ["名字", "等级", "行会", "生命", "最大生命", "生命百分比", "魔法", "最大魔法", "魔法百分比",
-        "经验百分比", "负重", "最大负重", "背包空格", "金币", "元宝", "地图", "坐标", "攻击模式"];
+        "经验百分比", "负重", "最大负重", "背包空格", "金币", "元宝", "地图", "坐标", "攻击模式",
+        "声望", "泡点", "灵符", "金刚石", "荣誉值"];
 }

@@ -31,11 +31,17 @@ namespace Client.MirScenes
             _creditOverlay.Visible = true;
         }
 
+        /// <summary>布局文件里 {泡点} 这类空用的数，名字以服务端设的为准。没有这种货币返回空。</summary>
+        internal string CurrencyText(string name) =>
+            Array.Find(_currencies, entry => entry.Name == name)?.Balance.ToString("#,0");
+
         private void ReceiveCurrencyDisplay(S.CurrencyDisplay packet)
         {
             _currencies = packet.Entries;
+            bool first = _currencyBoard == null;
             _currencyBoard ??= new CurrencyBoard(InventoryDialog) { Parent = this };
             _currencyBoard.UpdateCurrencies(_currencies);
+            if (first) LayoutStore.Bind(_currencyBoard);
 
             if (_currencySpeech != null && NPCDialog.Visible)
             {

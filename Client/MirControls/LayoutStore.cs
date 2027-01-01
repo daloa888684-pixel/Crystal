@@ -400,22 +400,25 @@ namespace Client.MirControls
         /// </summary>
         internal static void BindRest(MirControl scene)
         {
-            foreach (var window in scene.Controls.ToArray())
+            foreach (var window in scene.Controls.ToArray()) Bind(window);
+        }
+
+        /// <summary>晚一点才建的窗口（货币板）自己来报到。</summary>
+        internal static void Bind(MirControl window)
+        {
+            string name = window.GetType().Name;
+            if (window.GetType().Namespace != typeof(MirScenes.Dialogs.MainDialog).Namespace || name == BagLayouts.File ||
+                window is MirScenes.Dialogs.MainButtonBar || PanelLayouts.States(name).Count > 0) return;
+            void Reload()
             {
-                string name = window.GetType().Name;
-                if (window.GetType().Namespace != typeof(MirScenes.Dialogs.MainDialog).Namespace || name == BagLayouts.File ||
-                    window is MirScenes.Dialogs.MainButtonBar || PanelLayouts.States(name).Count > 0) continue;
-                void Reload()
-                {
-                    Restore(window);
-                    Apply(window, name, PanelLayouts.PlainState, 0);
-                }
-                Reload();
-                window.VisibleChanged += (_, _) =>
-                {
-                    if (window.Visible) Reload();
-                };
+                Restore(window);
+                Apply(window, name, PanelLayouts.PlainState, 0);
             }
+            Reload();
+            window.VisibleChanged += (_, _) =>
+            {
+                if (window.Visible) Reload();
+            };
         }
 
         /// <summary>确认框、输入框、数量框：弹出来时套一遍，换了大小重新居中。</summary>
