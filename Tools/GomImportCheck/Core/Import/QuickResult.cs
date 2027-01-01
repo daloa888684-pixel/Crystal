@@ -73,6 +73,8 @@ internal static class QuickResult
             page.Append($"<a href=\"检查-{state.CheckNumber}/报告.html\">查看检查明细</a>");
         if (File.Exists(Path.Combine(job.CopyRoot, "搬入报告.html")))
             page.Append($"<a href=\"搬入-{state.Batch}/搬入报告.html\">查看搬入明细</a>");
+        if (File.Exists(Path.Combine(job.CopyRoot, ImportGaps.FileName)))
+            page.Append($"<a href=\"搬入-{state.Batch}/{ImportGaps.FileName}\">按玩家流程看还差什么</a>");
         page.Append("</body></html>");
         job.Put(QuickFolders.Page, page.ToString());
     }

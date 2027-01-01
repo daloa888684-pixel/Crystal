@@ -75,6 +75,7 @@ void Check(string what, bool good, string detail = "")
 string Throws(Action action) { try { action(); return ""; } catch (UserException error) { return error.Message; } }
 
 if (args is ["--轻变试走", var lightCase]) return await LightImportTests.Run(lightCase);
+if (args is ["--轻变缺项页", var missingCase]) return await LightImportTests.Run(missingCase, gaps: true);
 
 string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(work);

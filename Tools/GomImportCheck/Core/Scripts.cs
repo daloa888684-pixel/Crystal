@@ -215,9 +215,23 @@ public sealed partial class ScriptConverter
         foreach (var (doc, pages) in bodies)
         {
             var links = Links(doc);
+            foreach (var page in doc.Pages)
+                _result.SourcePages.Add(new(doc.Name, page.Label, page.Line,
+                    page.Lines.Count == 0 ? page.Line : page.Lines[^1].Line));
             for (int i = 0; i < pages.Count; i++)
-                if (_stops.TryGetValue(Key(doc, pages[i].Page), out var stops) && pages[i].Lines is not ["#ACT", ['G', 'O', 'T', 'O', ..]])
-                    pages[i] = (pages[i].Page, pages[i].Label, Seal(doc, pages[i].Page, pages[i].Lines, stops, IsTrigger(doc, pages[i].Page, links), true));
+            {
+                var (page, label, lines) = pages[i];
+                var key = Key(doc, page);
+                int executable = lines.Count;
+                if (_stops.TryGetValue(key, out var stops) && lines is not ["#ACT", ['G', 'O', 'T', 'O', ..]])
+                {
+                    bool trigger = IsTrigger(doc, page, links);
+                    executable = SealFrom(lines.Count, stops, trigger);
+                    pages[i] = (page, label, Seal(doc, page, lines, stops, trigger, true));
+                }
+                if (_costsWithMissingSteps.TryGetValue(key, out int cost) && executable > cost)
+                    _result.UnfinishedCharges.Add((doc.Name, page.Label));
+            }
         }
 
         ProtectRebirths(bodies);
@@ -352,9 +366,12 @@ public sealed partial class ScriptConverter
     /// 停用一页。引擎的 BREAK 只挡后面的段，挡不住同一段下面的行，所以认不出条件或者扣除时只能整页停。
     /// 触发页（上线、杀怪）里常有好几件不相干的事，前面那几段照留，从出问题的那一段往后停。
     /// </summary>
+    private static int SealFrom(int lines, List<Stop> stops, bool trigger) =>
+        !trigger || stops.Any(s => s.Whole) ? 0 : Math.Min(lines, stops.Min(s => s.At));
+
     private List<string> Seal(ScriptDoc doc, ScriptPage page, List<string> lines, List<Stop> stops, bool trigger, bool report)
     {
-        int cut = !trigger || stops.Any(s => s.Whole) ? 0 : Math.Min(lines.Count, stops.Min(s => s.At));
+        int cut = SealFrom(lines.Count, stops, trigger);
         var first = stops.OrderBy(s => s.Line).First();
         string why = $"第 {first.Line} 行“{first.Text}”{first.Why}" + (stops.Count > 1 ? $"，一共 {stops.Count} 处" : "");
         List<string> output = [.. lines[..cut]];

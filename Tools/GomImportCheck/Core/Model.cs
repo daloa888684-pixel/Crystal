@@ -32,6 +32,9 @@ public sealed record StoppedPage(string File, string Page, int Line, Stopping Ho
     public bool Door => How == Stopping.Whole && Page.Equals("[@main]", StringComparison.OrdinalIgnoreCase) && !ScanResult.IsGlobal(File);
 }
 
+internal sealed record SourcePage(string File, string Label, int Start, int End);
+
+
 public sealed class ScanResult
 {
     public required GameVersion Version { get; init; }
@@ -45,6 +48,8 @@ public sealed class ScanResult
     internal List<Import.Lost> ShandaNumberIssues { get; } = [];
     public List<Change> Changes { get; } = [];
     public List<StoppedPage> Stopped { get; } = [];
+    internal List<SourcePage> SourcePages { get; } = [];
+    internal HashSet<(string File, string Label)> UnfinishedCharges { get; } = [];
     internal Dictionary<(string File, string Label), TradePage> Trades { get; } = [];
     public List<Pitfall> Pitfalls { get; set; } = [];
     public List<TextFile> Encrypted { get; } = [];

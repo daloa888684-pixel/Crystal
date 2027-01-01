@@ -17,6 +17,7 @@ public sealed partial class ScriptConverter
         Regex.IsMatch(page.Label, @"^\[@(?:StdModeFunc\d+|_UseItem\(\d+\))\]$", RegexOptions.IgnoreCase);
 
     private readonly Dictionary<PageKey, int> _firstCosts = [];
+    private readonly Dictionary<PageKey, int> _costsWithMissingSteps = [];
     private readonly Dictionary<PageKey, Stop> _missingGrants = [];
     private readonly Dictionary<PageKey, int> _firstGrantLine = [];
 
@@ -81,6 +82,7 @@ public sealed partial class ScriptConverter
         foreach (var (key, cost) in _firstCosts)
         {
             if (!lost.TryGetValue(key, out var stop)) continue;
+            _costsWithMissingSteps[key] = cost;
             int at = Math.Min(cost, stop.At);
             if (!_stops.TryGetValue(key, out var stops)) _stops[key] = stops = [];
             if (stops.Any(s => s.Whole || s.At <= at)) continue;

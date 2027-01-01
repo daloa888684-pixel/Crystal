@@ -113,8 +113,10 @@ public sealed partial class Importer
         Reload();
         Compare(before);
         WriteTables();
+        if (_scan.UnfinishedCharges.Count > 0)
+            _result.Broken.Add($"还有 {_scan.UnfinishedCharges.Count} 个核对到的扣费路径无法完成，请先处理“还差什么”里列出的页面");
 
-        if (!_options.Trial && canWear && _result.Checks.CanStart && (!isolated || ImportReport.Conclusion(_result).Good))
+        if (!_options.Trial && canWear && _result.Checks.CanStart && _scan.UnfinishedCharges.Count == 0 && (!isolated || ImportReport.Conclusion(_result).Good))
         {
             _result.TestServer = FolderTools.Fresh(Path.Combine(_options.Output, "测试服"));
             new ServerWriter(_result, _progress, isolated).Write(Path.Combine(engine.Sandbox, "Server.MirDB"));

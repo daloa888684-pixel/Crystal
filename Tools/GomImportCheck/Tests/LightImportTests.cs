@@ -13,7 +13,7 @@ internal static class LightImportTests
     internal const string Potion = "草露剂";
     internal const string Title = "浅湾巡守";
 
-    public static string Version(string root)
+    public static string Version(string root, bool gaps)
     {
         string data = Path.Combine(root, "Mir200");
         for (int i = 0; i < 3; i++)
@@ -111,6 +111,25 @@ internal static class LightImportTests
             """);
         for (int i = 0; i < 4; i++)
             Npc($"岸信{i + 1}", $"岸信{i + 1}", 28 + i, 28, "[@main]\n风标指向浅湾。\n");
+        if (gaps)
+        {
+            ExtraPage("归潮收集", "<回收缺件/@回收缺件>", """
+                [@回收缺件]
+                #ACT
+                TAKE 金币 7
+                GIVE 未登记样品 1
+                """);
+            ExtraPage("薄锤", "<强化旧号/@强化旧号>", """
+                [@强化旧号]
+                #ACT
+                CHANGEITEMADDVALUE -1 13 + 1
+                """);
+            ExtraPage("岸信1", "<攻沙留档/@攻沙留档>", """
+                [@攻沙留档]
+                #ACT
+                MYSTERYSIEGEOPTION 1
+                """);
+        }
         Write("Mir200/Envir/Merchant.txt", string.Join('\n', npcs) + "\n");
         Write("Mir200/Exps.ini", "[Exp]\nLevel1=35\nLevel2=85\nLevel3=160\n");
         return root;
@@ -121,6 +140,14 @@ internal static class LightImportTests
             Write($"Mir200/Envir/Market_Def/{file}-3.txt", script + "\n");
         }
 
+        void ExtraPage(string file, string link, string page)
+        {
+            string path = $"Mir200/Envir/Market_Def/{file}-3.txt";
+            string original = File.ReadAllText(Path.Combine(root, path));
+            string anchor = "[@main]\r\n";
+            Write(path, original.Replace(anchor, anchor + link + "\r\n") + "\r\n" + page + "\r\n");
+        }
+
         void Write(string path, string text)
         {
             string file = Path.Combine(root, path);
@@ -129,26 +156,40 @@ internal static class LightImportTests
         }
     }
 
-    public static async Task<int> Run(string work)
+    public static async Task<int> Run(string work, bool gaps = false)
     {
-        string source = Version(Path.Combine(work, "合成轻变"));
+        string source = Version(Path.Combine(work, "合成轻变"), gaps);
         var scan = Scanner.Scan(source);
         Require(scan.ScriptFiles == 10 && scan.Database.ItemNames.Count == 32 && scan.Database.Monsters.Count == 20,
             "合成输入应包含十个 NPC、三十件装备、药材和二十种怪。");
         string target = Path.Combine(work, "自动搬入");
         using (var job = QuickFolders.Open(source, target, false))
         {
-            int code = await QuickTrial.Run(job, Account);
+            int code = await QuickTrial.Run(job, (bot, ask, progress, token) => Account(bot, ask, progress, token, gaps));
             if (code != 0) return code;
         }
         var check = QuickTrial.Review(target);
         Require(check.Finished && check.Done.Any(s => s.Contains("换物和任务对账")),
             "一键转应完成首次进图及换物任务对账。");
+        if (gaps)
+        {
+            string page = File.ReadAllText(Path.Combine(target, "搬入-1", ImportGaps.FileName));
+            string quick = File.ReadAllText(Path.Combine(target, QuickTrial.ResultFile));
+            Require(page.Contains("能直接用的页面") && page.Contains("停用的页面") &&
+                page.Contains("已识别路径</dt><dd><strong>0</strong>") &&
+                quick.Contains("搬入-1/还差什么.html"), "缺项页应列三种总账和一键转入口。");
+            page = System.Net.WebUtility.HtmlDecode(page);
+            int recycle = page.IndexOf("点回收缺件", StringComparison.Ordinal);
+            int upgrade = page.IndexOf("点强化旧号", StringComparison.Ordinal);
+            int siege = page.IndexOf("点攻沙留档", StringComparison.Ordinal);
+            Require(recycle >= 0 && recycle < upgrade && upgrade < siege, "三处缺项应按回收、强化、攻沙排序。");
+            Console.WriteLine("三处缺项全部列明，已识别的未完成扣费路径为 0。");
+        }
         return 0;
     }
 
     private static async Task Account(Bot bot, Func<string, CancellationToken, Task<QuickHost.Reply>> ask,
-        Action<string> progress, CancellationToken token)
+        Action<string> progress, CancellationToken token, bool gaps)
     {
         progress("开始核对样例的称号、任务和回收。");
         await bot.Until(() => bot.Npcs.Values.Any(n => n.Name == Bench), token);
@@ -173,6 +214,12 @@ internal static class LightImportTests
         var traded = await Balance();
         Require(traded == (initial.Gold, initial.Material, initial.Potion + 1), "回收应扣一份原料并发一瓶药。");
         progress("换物和任务对账通过，金币一致，任务多一份原料，换物扣一份原料并发一瓶药。");
+        if (gaps)
+        {
+            await Click("@回收缺件", ScriptConverter.StoppedMessage);
+            Require(await Balance() == traded, "缺发放的回收页停用后，金币和物品账面应一致。");
+            progress("缺件回收页已停用，金币及两个物品的账面前后一致。");
+        }
 
         async Task Click(string page, string receipt)
         {

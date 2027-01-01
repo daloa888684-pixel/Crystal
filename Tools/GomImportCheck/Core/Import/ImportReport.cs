@@ -51,6 +51,7 @@ public static class ImportReport
             if (!r.Options.Trial && r.Scan.Pictures.Source.Length > 0) r.Scan.Pictures.Write(Path.Combine(output, "客户端也要放的图", "Data", "NpcUI"));
             r.Report = Path.Combine(output, "搬入报告.html");
             File.WriteAllText(r.Report, Html(r, quick), new UTF8Encoding(true));
+            File.WriteAllText(Path.Combine(output, ImportGaps.FileName), ImportGaps.Html(r), new UTF8Encoding(true));
             return r.Report;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw new UserException($"报告写不进去：{output}（{error.Message}）"); }
@@ -69,6 +70,7 @@ public static class ImportReport
         h.Append($"<div class=\"card\"><div class=\"verdict {(good ? "green" : "red")}\">{E(title)}</div><div>{E(text)}</div></div>");
 
         r.Checks.WriteHtml(h);
+        h.Append($"<p><a href=\"{ImportGaps.FileName}\">按玩家流程看还差什么</a></p>");
         h.Append("<h2>接下来</h2><div class=\"card\"><ol>");
         if (quick)
             h.Append("<li>这里只列从空库搬入的数据。请返回“一键转结果”看本机试开和试走的结论。无需操作其他服务端。</li>");
