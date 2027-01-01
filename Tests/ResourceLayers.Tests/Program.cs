@@ -10,17 +10,30 @@ if (args is ["--建角职业"])
     return;
 }
 
+bool entry = args is ["--登录选人布局"];
 bool measure = args is ["--large-library-on" or "--large-library-off"];
+bool positions = args is ["--窗口位置"];
+if (args is ["--战斗外观" or "--飘字计时"])
+{
+    string temp = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "飘字-" + Guid.NewGuid().ToString("N"))).FullName;
+    try
+    {
+        if (args[0] == "--飘字计时") DamageDrawingCost.Run(temp);
+        else CombatAppearanceChecks.Run(temp);
+    }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    finally { Directory.Delete(temp, true); }
+    return;
+}
 if (args is ["--登录器外观"])
 {
     try { LauncherAppearanceChecks.Run(); }
     catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
     return;
 }
-bool images = args is ["--interface-images"];
+bool images = args is ["--interface-images"] or ["--启动外观"];
 bool panels = args is ["--主界面布局"] or ["--常用窗口布局"] or ["--社交窗口布局"];
-if (args.Length > 0 && !entry && !measure && !images && !panels)
-if (args.Length > 0 && !measure && !images && !panels)
+if (args.Length > 0 && !entry && !measure && !images && !panels && !positions)
 {
     Environment.ExitCode = MapComparison.Run(args, Console.WriteLine);
     return;
@@ -30,9 +43,26 @@ Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 string root = Directory.CreateDirectory("case-" + Guid.NewGuid().ToString("N")).FullName;
 try
 {
+    if (entry)
+    {
+        try { EntryLayoutChecks.Run(root); }
+        catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+        return;
+    }
     if (images)
     {
-        InterfaceImageTests.Run(root);
+        if (args[0] == "--启动外观")
+        {
+            try { EntrySkinTests.Run(root); }
+            catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+        }
+        else InterfaceImageTests.Run(root);
+        return;
+    }
+    if (positions)
+    {
+        try { WindowPositionChecks.Run(root); }
+        catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
         return;
     }
     if (panels)
@@ -58,9 +88,11 @@ try
     ProfileChecks.Run(root);
     ActorChecks.Run(root);
     PlayerLayerChecks.Run(root);
+    FashionChecks.Run();
     ItemMapChecks.Run(root);
     VersionSwitchChecks.Run(root);
     InterfaceImageTests.Run(root);
+    EntrySkinTests.Run(root);
 }
 finally
 {
