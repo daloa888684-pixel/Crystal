@@ -28,8 +28,8 @@ namespace Client.MirScenes
         public LoginScene()
         {
             InterfaceImages.RestorePreview();
-            SoundManager.PlayMusic(SoundList.IntroMusic, true);
-            Disposing += (o, e) => SoundManager.StopMusic();
+            SoundManager.PlayLoginMusic();
+            Disposing += (o, e) => SoundManager.StopSceneMusic(SoundList.IntroMusic);
 
             _background = new MirAnimatedControl
                 {
@@ -43,6 +43,7 @@ namespace Client.MirScenes
                     Parent = this,
                 };
 
+            EntrySkin.Current?.AddNotice(_background);
             _login = new LoginDialog {Parent = _background, Visible = false};
             _login.AccountButton.Click += (o, e) =>
                 {
@@ -73,7 +74,7 @@ namespace Client.MirScenes
                 Location = new Point(5, Settings.ScreenHeight - 20),
                 Parent = _background,
                 Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ClientBuildInfo,
-                    Globals.ProductDisplayName,
+                    EntrySkin.Current?.Title ?? Globals.ProductDisplayName,
                     GameLanguage.ClientTextMap.GetLocalization(Settings.UseTestConfig
                         ? ClientTextKeys.LauncherBuildDebug : ClientTextKeys.LauncherBuildRelease),
                     Application.ProductVersion),

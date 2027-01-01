@@ -19,8 +19,11 @@ namespace Client.MirSounds.Libraries
         private string _fileName;
         private bool _loop;
         private bool _isDisposing;
+        private bool _customMusic;
+        private volatile string _failedMusic;
+        internal string FailedMusic => _failedMusic;
 
-        public static LoopProvider TryCreate(int index, string fileName, int volume, bool loop)
+        public static LoopProvider TryCreate(int index, string fileName, int volume, bool loop, bool customMusic = false)
         {
             fileName = Path.Combine(Settings.SoundPath, fileName);
             string fileType = Path.GetExtension(fileName);
@@ -46,14 +49,14 @@ namespace Client.MirSounds.Libraries
                 LoopProvider sound = null;
                 try
                 {
-                    sound = new LoopProvider(index, fileName, loop);
+                    sound = new LoopProvider(index, fileName, loop) { _customMusic = customMusic };
                     sound.Play(volume);
                     return sound;
                 }
                 catch (Exception error)
                 {
                     sound?.Dispose();
-                    SoundManager.ReportSound(fileName, error);
+                    if (!customMusic) SoundManager.ReportSound(fileName, error);
                     return null;
                 }
             }
@@ -135,11 +138,21 @@ namespace Client.MirSounds.Libraries
             Dispose();
         }
 
+        private bool FailedToDecode(Exception error)
+        {
+            if (!_customMusic || error is NAudio.MmException) return false;
+            // 只在播放线程留下标记。主线程确认仍是这首登录音乐后再切回声音表。
+            _failedMusic = Path.GetFileName(_fileName);
+            Dispose();
+            return true;
+        }
+
         private void OutputDevice_PlaybackStopped(Exception error)
         {
             if (_isDisposing) return;
             if (error != null)
             {
+                if (FailedToDecode(error)) return;
                 // 声卡没了，不能马上接着放，不然会一直失败下去。
                 SoundManager.DeviceLost();
                 Dispose();
@@ -150,6 +163,7 @@ namespace Client.MirSounds.Libraries
             try { Play(_unscaledVolume); }
             catch (Exception failed)
             {
+                if (FailedToDecode(failed)) return;
                 SoundManager.ReportSound(_fileName, failed);
                 Dispose();
             }

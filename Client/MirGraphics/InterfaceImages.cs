@@ -16,6 +16,7 @@ internal sealed class InterfaceImages : IDisposable
     private static bool _fromLogin;
 
     internal string LayoutDirectory { get; }
+    internal EntrySkin Entry { get; private init; }
     private readonly string _directory;
     private readonly Action<string> _log;
     // 一次选择期间连缺图也记住，不在每次绘制时打开文件。
@@ -71,11 +72,12 @@ internal sealed class InterfaceImages : IDisposable
             string root = ResourcePaths.Resolve(_root, Path.Combine("界面", name));
             string images = ResourcePaths.Resolve(root, "图");
             string layouts = ResourcePaths.Resolve(root, LayoutStore.DirectoryName);
+            var entry = root == null ? null : EntrySkin.Open(root, _report);
             if (!Directory.Exists(images)) images = null;
             if (!Directory.Exists(layouts)) layouts = null;
-            if (images == null && layouts == null)
-                return $"找不到可用的界面目录「界面\\{name}」里的图或布局，已使用自带界面";
-            Current = new InterfaceImages(images, layouts);
+            if (images == null && layouts == null && entry == null)
+                return $"找不到可用的界面目录「界面\\{name}」里的图、布局或启动文件，已使用自带界面";
+            Current = new InterfaceImages(images, layouts) { Entry = entry };
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -92,18 +94,27 @@ internal sealed class InterfaceImages : IDisposable
 
     internal Frame Get(InterfaceImageId id)
     {
-        if (_directory == null || id.Number == 0) return null;
+        if (id.Number == 0) return null;
         if (_frames.TryGetValue(id.Number, out var frame) &&
             (frame == null || frame.Texture.TextureValid || frame.Pixels != null)) return frame;
 
         // 设备重置或长时间没用后，旧纹理由 DXManager 释放，下次绘制再读。
         try
         {
-            string file = Path.Combine(_directory, id.Number + ".png");
-            if (!File.Exists(file)) return _frames[id.Number] = null;
-            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("不使用链接文件");
-            var pixels = Decode(file, id.Canvas);
+            string file = _directory == null ? null : Path.Combine(_directory, id.Number + ".png");
+            byte[] pixels;
+            if (File.Exists(file))
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("不使用链接文件");
+                pixels = Decode(file, id.Canvas);
+            }
+            else
+            {
+                // 静态背景只补登录首帧，开门动画、按钮和后续帧仍按原编号取。
+                pixels = id.Number == 39000 ? Entry?.Picture(EntrySkin.Background) : null;
+                if (pixels == null) return _frames[id.Number] = null;
+            }
             return _frames[id.Number] = new Frame
             {
                 Texture = new MImage { Width = (short)id.Canvas.Width, Height = (short)id.Canvas.Height },
@@ -120,10 +131,13 @@ internal sealed class InterfaceImages : IDisposable
     private void Reject(int number, string reason)
     {
         _frames[number] = null;
-        _log($"界面图片｜{Path.Combine(_directory, number + ".png")}｜{reason}，用自带图");
+        if (number == 39000 && Entry != null && (_directory == null || !File.Exists(Path.Combine(_directory, "39000.png"))))
+            Entry.Reject(EntrySkin.Background, reason);
+        else
+            _log($"界面图片｜{Path.Combine(_directory, number + ".png")}｜{reason}，用自带图");
     }
 
-    private static byte[] Decode(string path, Size size)
+    internal static byte[] Decode(string path, Size size)
     {
         using var file = File.OpenRead(path);
         // 先限制文件和画布，再交给解码器，不能按输入文件声明的任意尺寸分配。

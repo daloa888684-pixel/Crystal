@@ -23,7 +23,7 @@ namespace Client.MirScenes
         public SelectScene(List<SelectInfo> characters)
         {
             SoundManager.PlayMusic(SoundList.SelectMusic, true);
-            Disposing += (o, e) => SoundManager.StopMusic();
+            Disposing += (o, e) => SoundManager.StopSceneMusic(SoundList.SelectMusic);
 
             Characters = characters;
             SortList();
@@ -528,6 +528,8 @@ namespace Client.MirScenes
                             break;
                     }
 
+                    // 分辨率确定后先显示加载图，下一帧游戏画面自然接替，无需定时等待。
+                    CMain.ShowEntryImage();
                     ActiveScene = new GameScene();
                     if (p.RequestScriptViewport)
                         Network.Enqueue(new C.ScriptViewport { Width = (ushort)Settings.ScreenWidth, Height = (ushort)Settings.ScreenHeight });

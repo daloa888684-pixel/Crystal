@@ -1,3 +1,4 @@
+using Client.MirGraphics;
 using Client.MirSounds.Libraries;
 using NAudio;
 using NAudio.Wave;
@@ -17,7 +18,7 @@ namespace Client.MirSounds
         private static MixingSampleProvider mixer;
         private static VolumeSampleProvider _effectsVolume;
         private static readonly SoundRetry _retry = new SoundRetry();
-        private static (int Index, bool Loop)? _wantedMusic;
+        private static (int Index, bool Loop, EntrySkin Intro)? _wantedMusic;
         private static bool _closed;
 
         // Keep audio buffers short enough for responsive UI and gameplay sounds.
@@ -110,7 +111,7 @@ namespace Client.MirSounds
             _effectsVolume = effectsVolume;
             _OneShots = output;
             _retry.Worked();
-            if (_wantedMusic is { } music) PlayMusic(music.Index, music.Loop);
+            if (_wantedMusic is { } music) PlayMusic(music.Index, music.Loop, music.Intro);
         }
 
         // 耳机拔了、远程桌面断开以后，输出会自己停。先静音，过几秒重新打开。
@@ -192,18 +193,45 @@ namespace Client.MirSounds
             if (_loopingSounds.Remove(index, out LoopProvider sound)) sound.Stop();
         }
 
-        public static void PlayMusic(int index, bool loop = false)
-        {
-            _wantedMusic = (index, loop);
-            if (_OneShots == null) return;
+        public static void PlayMusic(int index, bool loop = false) => PlayMusic(index, loop, null);
 
+        internal static void PlayLoginMusic() => PlayMusic(SoundList.IntroMusic, true, EntrySkin.Current);
+
+        private static void PlayMusic(int index, bool loop, EntrySkin intro)
+        {
             _music?.Stop();
             _music = null;
+            string custom = intro?.MusicFile();
+            _wantedMusic = (index, loop, custom == null ? null : intro);
+            if (_OneShots == null) return;
 
+            if (custom != null)
+            {
+                _music = LoopProvider.TryCreate(index, custom, MusicVol, loop, customMusic: true);
+                if (_music != null) return;
+                intro.Reject(Path.GetFileName(custom), "无法播放登录音乐");
+            }
             if (_indexList.TryGetValue(index, out string value))
             {
                 _music = LoopProvider.TryCreate(index, value, MusicVol, loop);
             }
+        }
+
+        internal static void CheckLoginMusic()
+        {
+            if (_closed || _wantedMusic is not { Intro: not null } wanted) return;
+            if (_music?.FailedMusic is { } file)
+            {
+                wanted.Intro.Reject(file, "登录音乐播放中断");
+                PlayMusic(wanted.Index, wanted.Loop);
+            }
+            else if (_OneShots == null && _retry.Ready(CMain.Time)) Create();
+        }
+
+        internal static void StopSceneMusic(int index)
+        {
+            // 回到登录或切换选人时，原场景可能晚于新场景释放。
+            if (_wantedMusic?.Index == index) StopMusic();
         }
 
         public static void StopMusic()
@@ -302,6 +330,7 @@ namespace Client.MirSounds
             mixer = null;
             _effectsVolume = null;
             _music?.Dispose();
+            _wantedMusic = null;
 
             foreach (var sound in _loopingSounds.Values) { sound.Stop(); }
         }
