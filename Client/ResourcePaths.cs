@@ -62,6 +62,18 @@ internal static class ResourcePaths
         return name.Equals(Patches, IgnoreCase) || name.Equals(LocalFile, IgnoreCase);
     }
 
+    // 玩家装的界面、自己的布局、登录器外观、回退备份和个人设置都不在更新清单里，清理时不能当成多余文件。
+    // 更新清单里列出的同名文件仍照常下载和替换。
+    private static readonly string[] KeptFolders = ["界面", "界面回退", "布局", "登录器", "Screenshots", @"Data\UserData"];
+    private static readonly string[] KeptFiles = ["Mir2Config.ini", "Mir2Test.ini", "KeyBinds.ini"];
+
+    internal static bool KeptByCleaning(string relative)
+    {
+        relative = relative.Replace('/', '\\');
+        return KeptFolders.Any(folder => relative.StartsWith(folder + "\\", IgnoreCase)) ||
+               KeptFiles.Any(file => relative.Equals(file, IgnoreCase));
+    }
+
     internal static string UpdateTarget(string root, string relative) =>
         Reserved(relative) ? null : Resolve(root, relative);
 

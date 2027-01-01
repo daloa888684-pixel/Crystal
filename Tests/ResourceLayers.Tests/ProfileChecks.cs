@@ -215,10 +215,21 @@ static class ProfileChecks
             AMain.RestoreBackups(true);
             Check(!File.Exists(normal) && File.Exists(configBackup) && File.Exists(keep), "保留受保护目录中的备份");
             string before = File.ReadAllText(local);
+            // 更新清单里没有的本机内容：装好的界面、回退备份、布局、登录器外观、窗口位置和按键。
+            string[] personal = [@"界面\测试\图\39000.png", @"界面回退\测试\批次\回退清单.json", @"布局\InventoryDialog.txt",
+                @"登录器\背景.png", @"Data\UserData\WindowPositions.ini", @"data\userdata\AutoPlay.ini", "KeyBinds.ini", @"Screenshots\1.png"];
+            string[] stale = [@"界面旧\多余.png", @"Data\多余.Lib", @"Data\界面\多余.png", @"Data\KeyBinds.ini"];
+            foreach (string name in personal.Concat(stale))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(name))!);
+                File.WriteAllText(name, name);
+            }
             launcher.CleanFiles = true;
             launcher.OldList = new() { new FileInformation { FileName = ui + ".Lib" } };
             typeof(AMain).GetMethod("CleanUp", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(launcher, null);
             Check(!File.Exists("正常.txt") && File.Exists(ui + ".Lib"), "清理目标保持正确");
+            foreach (string name in personal) Check(File.Exists(name) && File.ReadAllText(name) == name, $"清理保留 {name}");
+            foreach (string name in stale) Check(!File.Exists(name), $"清理仍删掉 {name}");
             Check(File.ReadAllText(local) == before && File.ReadAllText(ini) == version && File.ReadAllText(keep) == "保持原样",
                 "清理保留本机设置和所有版本");
             Check(File.ReadAllText(outside) == "原版", "原版目录不变");
