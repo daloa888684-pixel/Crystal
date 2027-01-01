@@ -980,9 +980,21 @@ namespace Server.MirObjects
             }
         }
 
-        public void BroadcastDamageIndicator(DamageType type, int damage = 0)
+        protected void ShowHit(int damage, int cut, bool critical = false)
         {
-            Packet p = new S.DamageIndicator { ObjectID = ObjectID, Damage = damage, Type = type };
+            var style = critical ? CombatNumber.Critical : cut > 0 ? CombatNumber.Cut : CombatNumber.Normal;
+            BroadcastDamageIndicator(DamageType.Hit, damage, style);
+        }
+
+        internal void ShowDrain(int before)
+        {
+            if (this is PlayerObject player && player.HP > before)
+                player.Enqueue(new S.DamageIndicator { ObjectID = ObjectID, Damage = player.HP - before, Type = DamageType.Drain });
+        }
+
+        public void BroadcastDamageIndicator(DamageType type, int damage = 0, CombatNumber style = CombatNumber.Normal)
+        {
+            Packet p = new S.DamageIndicator { ObjectID = ObjectID, Damage = damage, Type = type, Number = style };
 
             if (Race == ObjectType.Player)
             {

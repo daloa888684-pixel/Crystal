@@ -33,9 +33,9 @@ namespace Client.MirObjects
         private Color GetRebirthNameColour()
         {
             var display = GameScene.Scene?.DisplayOptions;
-            if (display?.CycleRebirthNameColour != true || RebirthLevel == 0 ||
-                Race != ObjectType.Player || this is UserHeroObject || NameColour.ToArgb() != Color.White.ToArgb())
-                return NameColour;
+            if (Race != ObjectType.Player || this is UserHeroObject) return NameColour;
+            if (display?.CycleRebirthNameColour != true || RebirthLevel == 0 || NameColour.ToArgb() != Color.White.ToArgb())
+                return CombatAppearance.NameColour(NameColour, player: true);
 
             return RebirthNameColours[(int)(CMain.Time / display.RebirthNameColourInterval % RebirthNameColours.Length)];
         }
@@ -91,7 +91,7 @@ namespace Client.MirObjects
             if (rebirthText == null && !hasTitle) return;
 
             int centreX = DisplayRectangle.X + MapCellSize.HalfWidth + 1;
-            int lineY = nameY - 14;
+            int lineY = nameY - (Race == ObjectType.Player ? CombatAppearance.TitleHeight : CombatNames.DefaultHeight);
 
             //有称号图片（Data\Title\{编号}.png）就画图片，图片放在文字行上方
             if (hasTitle && TitleImages.Draw(TitleIndex, new Point(centreX, lineY - 2)))

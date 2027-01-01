@@ -110,13 +110,19 @@ internal static partial class Scenarios
             await two.Ping(token);
             await Drain<S.DamageIndicator>(_ => true);
             await ClassicGomPage(one, "@SweepBeast", token, "切怪");
-            await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == stake.ObjectID && packet.Damage == -1000);
+            var cut = await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == stake.ObjectID && packet.Damage == -1000);
+            Check.That(cut.Type == DamageType.Hit && cut.Number == CombatNumber.Cut, "切割显示仍为原来一次扣血");
             await one.Expect<S.ObjectPushed>(token, packet => packet.ObjectID == stake.ObjectID && packet.Location.X > 20);
             Check.That(!one.HasBuffered<S.DamageIndicator>(packet => packet.ObjectID == two.ObjectId), "只切怪，人也掉血了");
             await ClassicGomPage(one, "@SweepMan", token, "切人");
             await one.Expect<S.DamageIndicator>(token, packet => packet.ObjectID == two.ObjectId && packet.Damage == -7);
             await two.Expect<S.Poisoned>(token, packet => packet.Poison.HasFlag(PoisonType.Paralysis));
             await ClassicGomPage(one, "@SweepSuck", token, "吸血 51");
+            var gain = await one.Expect<S.DamageIndicator>(token, p => p.ObjectID == one.ObjectId && p.Type == DamageType.Drain);
+            Check.That(gain.Damage == 50, "实际回了 50 点血");
+            await two.Ping(token);
+            Check.That(!two.HasBuffered<S.DamageIndicator>(p => p.Type == DamageType.Drain && p.ObjectID == one.ObjectId),
+                "吸血数字只发给本人");
             await one.Select(await OpenGuide(one, token), "@NoSweep", token);
             await Task.Delay(400, token);
             await one.Ping(token);

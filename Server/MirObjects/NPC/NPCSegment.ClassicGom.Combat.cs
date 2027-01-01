@@ -168,7 +168,7 @@ public partial class NPCSegment
                 (human.LastHitter, human.LastHitTime) = quiet ? (null, 0) : (player, Envir.Time + 10000);
                 human.ChangeHP(-loss);
             }
-            if (shown == 1) target.BroadcastDamageIndicator(DamageType.Hit, -loss);
+            if (shown == 1) target.BroadcastDamageIndicator(DamageType.Hit, -loss, CombatNumber.Cut);
         };
         return true;
     }

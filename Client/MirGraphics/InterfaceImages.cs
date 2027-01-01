@@ -22,11 +22,14 @@ internal sealed class InterfaceImages : IDisposable
     // 一次选择期间连缺图也记住，不在每次绘制时打开文件。
     private readonly Dictionary<int, Frame> _frames = new();
 
-    private InterfaceImages(string images, string layouts)
+    internal CombatAppearance Combat { get; }
+
+    private InterfaceImages(string skin, string images, string layouts)
     {
         _directory = images;
         LayoutDirectory = layouts;
         _log = _report;
+        Combat = new CombatAppearance(this, skin, _log);
     }
 
     internal static void Configure(InIReader settings, string root, Action<string> log)
@@ -77,7 +80,7 @@ internal sealed class InterfaceImages : IDisposable
             if (!Directory.Exists(layouts)) layouts = null;
             if (images == null && layouts == null && entry == null)
                 return $"找不到可用的界面目录「界面\\{name}」里的图、布局或启动文件，已使用自带界面";
-            Current = new InterfaceImages(images, layouts) { Entry = entry };
+            Current = new InterfaceImages(root, images, layouts) { Entry = entry };
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -233,6 +236,17 @@ internal sealed class InterfaceImages : IDisposable
         if (image == null) return false;
         if (useOffset) point.Offset(library.GetOffSet(index));
         Draw(image, point, Color.White, opacity, blend, 1F);
+        return true;
+    }
+
+    internal bool TryDrawFill(InterfaceImageId id, Point point, int width)
+    {
+        var image = Prepare(id);
+        if (image == null) return false;
+        width = Math.Clamp(width, 0, id.Canvas.Width);
+        if (width > 0)
+            DXManager.Draw(image.Image, new Rectangle(0, 0, width, id.Canvas.Height),
+                new Vector3(point.X, point.Y, 0), Color.White);
         return true;
     }
 

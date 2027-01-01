@@ -15,7 +15,7 @@ public static partial class InterfaceImageIds
 {
     private static readonly Dictionary<(InterfacePanel Panel, string Library, int Index, bool Alternate, int Slot), InterfaceImageId> Images = new();
 
-    public static IEnumerable<InterfaceImageId> All => Images.Values;
+    public static IEnumerable<InterfaceImageId> All => Images.Values.Concat(CombatImages.All);
 
     public static InterfaceImageId Find(InterfacePanel panel, string library, int index,
         bool pressed = false, bool hovered = false, int slot = 0)

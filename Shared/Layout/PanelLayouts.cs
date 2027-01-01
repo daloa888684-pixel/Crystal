@@ -8,6 +8,7 @@ public static class PanelLayouts
         "SelectScene" => ["未选人", "已选人"],
         "MainDialog" => ["标准", "宽屏"],
         "ChatDialog" => ["四行", "七行", "十一行"],
+        CombatNames.Window => [CombatNames.Section],
         "ChatControlBar" => ["常规"],
         "ChatOptionDialog" => ["过滤", "背景"],
         "MiniMapDialog" => ["展开", "收起"],

@@ -3806,11 +3806,23 @@ namespace Client.MirScenes
 
                     switch (p.Type)
                     {
-                        case DamageType.Hit: //add damage level colours
-                            obj.Damages.Add(new Damage(p.Damage.ToString("#,##0"), 1000, obj.Race == ObjectType.Player ? Color.Red : Color.White, 50));
+                        case DamageType.Hit:
+                            obj.Damages.Add(new Damage(p.Damage.ToString("#,##0"), 1000, obj.Race == ObjectType.Player ? Color.Red : Color.White, 50)
+                            {
+                                // 自然回血仍用原文字，不能把它误作吸血。
+                                Number = p.Damage > 0 ? null : InterfaceImages.Current?.Combat.CreateNumber(p.Number, p.Damage)
+                            });
+                            break;
+                        case DamageType.Drain:
+                            if (p.Damage > 0 && InterfaceImages.Current?.Combat.CreateNumber(CombatNumber.Drain, p.Damage) is { } gain)
+                                obj.Damages.Add(new Damage(p.Damage.ToString(), 1000, Color.LightGreen) { Number = gain });
                             break;
                         case DamageType.Miss:
-                            obj.Damages.Add(new Damage(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Miss), 1200, obj.Race == ObjectType.Player ? Color.LightCoral : Color.LightGray, 50));
+                            obj.Damages.Add(new Damage(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.Miss), 1200,
+                                obj.Race == ObjectType.Player ? Color.LightCoral : Color.LightGray, 50)
+                            {
+                                Number = InterfaceImages.Current?.Combat.CreateNumber(CombatNumber.Miss, 0)
+                            });
                             break;
                         case DamageType.Critical:
                             obj.Damages.Add(

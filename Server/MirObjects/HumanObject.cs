@@ -7550,7 +7550,8 @@ namespace Server.MirObjects
                 }
             }
 
-            if (NewStatSystem.TryCritical(attacker, this, armour, ref damage))
+            bool critical = NewStatSystem.TryCritical(attacker, this, armour, ref damage);
+            if (critical)
             {
                 CurrentMap.Broadcast(new S.ObjectEffect { ObjectID = ObjectID, Effect = SpellEffect.Critical }, CurrentLocation);
                 BroadcastDamageIndicator(DamageType.Critical);
@@ -7579,8 +7580,10 @@ namespace Server.MirObjects
                 if (attacker.HpDrain > 2)
                 {
                     int HpGain = (int)Math.Floor(attacker.HpDrain);
+                    int beforeDrain = attacker.HP;
                     attacker.ChangeHP(HpGain);
                     attacker.HpDrain -= HpGain;
+                    attacker.ShowDrain(beforeDrain);
                 }
             }
 
@@ -7617,7 +7620,7 @@ namespace Server.MirObjects
             Broadcast(new S.ObjectStruck { ObjectID = ObjectID, AttackerID = attacker.ObjectID, Direction = Direction, Location = CurrentLocation });
 
             if (this is HeroObject hero && damage > armour) damage = armour + hero.ScriptHeroAbsorb(damage - armour);
-            BroadcastDamageIndicator(DamageType.Hit, armour - damage);
+            ShowHit(armour - damage, newStatCut, critical);
 
             ChangeHP(armour - damage, scriptAttacker as PlayerObject);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤
@@ -7744,7 +7747,7 @@ namespace Server.MirObjects
 
             if (this is HeroObject hero && damage > armour) damage = armour + hero.ScriptHeroAbsorb(damage - armour);
             damage = armour + attacker.LimitScriptOutgoing(damage - armour);
-            BroadcastDamageIndicator(DamageType.Hit, armour - damage);
+            ShowHit(armour - damage, newStatCut);
 
             ChangeHP(armour - damage, attacker);
             NewStatSystem.AfterHit(this, attacker, damage - armour); //新属性：反伤

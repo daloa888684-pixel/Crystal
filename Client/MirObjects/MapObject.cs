@@ -187,7 +187,7 @@ namespace Client.MirObjects
         {
             ChatLabel?.Dispose();
             ChatLabel = null;
-            foreach (Damage damage in Damages) damage.DamageLabel?.Dispose();
+            foreach (Damage damage in Damages) damage.Release();
             Damages.Clear();
         }
 
@@ -520,11 +520,7 @@ namespace Client.MirObjects
                 Damage info = Damages[i];
                 if (CMain.Time > info.ExpireTime)
                 {
-                    if (info.DamageLabel != null)
-                    {
-                        info.DamageLabel.Dispose();
-                    }
-
+                    info.Release();
                     Damages.RemoveAt(i);
                 }
                 else
@@ -580,9 +576,14 @@ namespace Client.MirObjects
             if (ScriptLargeHealthBar && Race == ObjectType.Monster)
             {
                 Point origin = new Point(LargeHealthBarLeft, DisplayRectangle.Y - 72);
-                Libraries.Prguse2.Draw(0, origin, new Size(110, 12), Color.White);
+                var boss = InterfaceImages.Current;
+                if (boss?.TryDrawPage(CombatImages.BossBackground, origin) != true)
+                    Libraries.Prguse2.Draw(0, origin, new Size(110, 12), Color.White);
                 int fill = (int)(108 * Math.Clamp((int)PercentHealth, 0, 100) / 100.0);
-                if (fill > 0) Libraries.Prguse2.Draw(1, origin + new Size(1, 2), new Size(fill, 8), Color.White);
+                var start = origin + new Size(1, 2);
+                if (fill > 0 && boss?.TryDrawFill(CombatImages.BossFill, start, fill) != true)
+                    Libraries.Prguse2.Draw(1, start, new Size(fill, 8), Color.White);
+                boss?.TryDrawPage(CombatImages.BossFrame, origin);
                 DrawHealthCaption(origin.X + 55, origin.Y);
                 return;
             }
@@ -592,7 +593,10 @@ namespace Client.MirObjects
                 if (!ShouldDrawHealth()) return;
             }
 
-            Libraries.Prguse2.Draw(0, HealthBarLeft, DisplayRectangle.Y - 64);
+            var skin = Race == ObjectType.Hero ? null : InterfaceImages.Current;
+            var point = new Point(HealthBarLeft, DisplayRectangle.Y - 64);
+            if (skin?.TryDrawPage(CombatImages.Background, point) != true)
+                Libraries.Prguse2.Draw(0, point.X, point.Y);
             int index = 1;
 
             switch (Race)
@@ -621,7 +625,10 @@ namespace Client.MirObjects
             }
 
             DrawHealthCaption(DisplayRectangle.X + MapCellSize.HalfWidth, DisplayRectangle.Y - 64);
-            Libraries.Prguse2.Draw(index, new Rectangle(0, 0, (int)(32 * PercentHealth / 100F), 4), new Point(HealthBarLeft, DisplayRectangle.Y - 64), Color.White, false);
+            int width = (int)(32 * PercentHealth / 100F);
+            if (skin?.TryDrawFill(CombatImages.Fill, point, width) != true)
+                Libraries.Prguse2.Draw(index, new Rectangle(0, 0, width, 4), point, Color.White, false);
+            skin?.TryDrawPage(CombatImages.Frame, point);
         }
 
         public void DrawPoison()
