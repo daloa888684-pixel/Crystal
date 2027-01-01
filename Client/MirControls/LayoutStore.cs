@@ -68,6 +68,50 @@ namespace Client.MirControls
         private static void Report(string path, int line, string text) =>
             CMain.SaveError($"配置报错｜{path}｜{(line > 0 ? $"第 {line} 行｜" : string.Empty)}{text}");
 
+        private sealed record Call(string Name, string State, int PageCells, string[] CodeImages);
+        private static readonly ConditionalWeakTable<MirControl, Call> Last = new();
+        private static long _nextWatch;
+        private static string _seen;
+        /// <summary>正在因为文件改了而重摆，停靠要照新文件再来一遍。</summary>
+        internal static bool Reloading { get; private set; }
+
+        /// <summary>调界面时开 [Layout] Watch：布局文件一保存，开着的窗口马上按新的摆，不用重进游戏。</summary>
+        internal static void Watch()
+        {
+            if (!Settings.WatchLayoutFiles || !Settings.UseLayoutFiles || Environment.TickCount64 < _nextWatch) return;
+            _nextWatch = Environment.TickCount64 + 500;
+            string seen;
+            try
+            {
+                seen = string.Concat(new[] { InterfaceImages.Current?.LayoutDirectory,
+                        string.IsNullOrEmpty(PatchDirectory) ? null : Path.Combine(PatchDirectory, DirectoryName), Path.Combine(AppContext.BaseDirectory, DirectoryName) }
+                    .Where(Directory.Exists).SelectMany(folder => new DirectoryInfo(folder).EnumerateFiles("*.txt"))
+                    .Select(file => $"{file.FullName}|{file.LastWriteTimeUtc.Ticks}|{file.Length}\n"));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return; }
+            bool first = _seen == null;
+            if (seen == _seen) return;
+            _seen = seen;
+            if (!first) ReloadAll();
+        }
+
+        internal static void ReloadAll()
+        {
+            Forget();
+            Reloading = true;
+            try
+            {
+                foreach (var (window, call) in Last.ToArray())
+                {
+                    if (window.IsDisposed) continue;
+                    Restore(window);
+                    Apply(window, call.Name, call.State, call.PageCells, call.CodeImages);
+                    (window as MirScenes.Dialogs.ChatDialog)?.SetTextArea();
+                }
+            }
+            finally { Reloading = false; }
+        }
+
         /// <summary>把上次 Apply 改过的控件放回去。</summary>
         public static void Restore(MirControl window)
         {
@@ -92,6 +136,9 @@ namespace Client.MirControls
             }
 
             void Problem(int line, string text) => Once(cached, path, line, text);
+            Last.AddOrUpdate(window, new Call(name, state, pageCells, codeImages));
+            // 搬别的版本的整套界面时，自带但对方没有的控件常常落在外面，只提示，不把整个窗口退回去
+            bool keep = InterfaceImages.Current?.AnySize == true;
 
             var states = PanelLayouts.States(name);
             bool panel = states.Count > 0;
@@ -182,7 +229,7 @@ namespace Client.MirControls
                     if (child is not MirButton && !target.StartsWith("CharacterButtons[", StringComparison.Ordinal)) continue;
                     var section = Setting(target);
                     if (section != null && !child.LayoutHidden && !screen.Contains(new Rectangle(child.DisplayLocation, child.Size)))
-                        return Reject(section, $"「{target}」超出屏幕", location: section.Location.HasValue);
+                        if (Rejected(section, $"「{target}」超出屏幕", location: section.Location.HasValue)) return 0;
                 }
             }
             if (panel && applied > 0)
@@ -190,7 +237,7 @@ namespace Client.MirControls
                 var frame = Setting("窗口");
                 var area = new Rectangle(Point.Empty, window.Size);
                 if (area.Width <= 0 || area.Height <= 0 || area.Width > Settings.ScreenWidth || area.Height > Settings.ScreenHeight)
-                    return Reject(frame, "窗口尺寸超出屏幕");
+                    if (Rejected(frame, "窗口尺寸超出屏幕")) return 0;
                 bool community = CommunityLayouts.States(name).Count > 0;
                 controls ??= Named(window);
                 Dictionary<string, List<(string Name, Rectangle Area, LayoutSection Setting)>> slots = null;
@@ -214,7 +261,7 @@ namespace Client.MirControls
                             if ((setting != null || previous.Setting != null) && cell.IntersectsWith(previous.Area))
                             {
                                 var line = setting ?? previous.Setting;
-                                return Reject(line, $"「{target}」与「{previous.Name}」重叠", location: true, line: line.GridStepLine);
+                                if (Rejected(line, $"「{target}」与「{previous.Name}」重叠", location: true, line: line.GridStepLine)) return 0;
                             }
                         }
                         taken.Add((target, cell, setting));
@@ -222,23 +269,23 @@ namespace Client.MirControls
                     if (setting == null && frame == null) continue;
                     var bounds = child.Parent == window ? area : new Rectangle(Point.Empty, child.Parent.Size);
                     if (child.Size.Width > bounds.Width || child.Size.Height > bounds.Height)
-                        return Reject(setting?.Size != null || setting?.Images != null ? setting : frame, $"「{target}」比窗口大");
+                        if (Rejected(setting?.Size != null || setting?.Images != null ? setting : frame, $"「{target}」比窗口大")) return 0;
                     if (setting?.GridOrigin != null && bracket >= 0 &&
                         (setting.GridColumns > 1 && setting.GridStep.Width < child.Size.Width ||
                          setting.GridStep.Height < child.Size.Height && controls.ContainsKey($"{target[..bracket]}[{setting.GridColumns}]") &&
                          (pageCells == 0 || setting.GridColumns < pageCells)))
-                        return Reject(setting, $"「{target}」所在的一组间距过小，格子会重叠", line: setting.GridStepLine);
+                        if (Rejected(setting, $"「{target}」所在的一组间距过小，格子会重叠", line: setting.GridStepLine)) return 0;
 
                     // 按钮可能贴着外框，格子需要完整容纳图标和点击区。
                     bool guildPage = name == "GuildDialog" && target.EndsWith("Page", StringComparison.Ordinal);
                     if (name == "GameShopDialog" && group == "Grid" && (child.Size.Width < 125 || child.Size.Height < 146))
-                        return Reject(setting, "商品格至少需要 125×146，才能容纳购买和预览按钮");
+                        if (Rejected(setting, "商品格至少需要 125×146，才能容纳购买和预览按钮")) return 0;
                     if (guildPage && target == "StoragePage" && (child.Size.Width < 352 || child.Size.Height < 372))
-                        return Reject(setting, "行会仓库页至少需要 352×372，才能放下滚动格和存取按钮");
+                        if (Rejected(setting, "行会仓库页至少需要 352×372，才能放下滚动格和存取按钮")) return 0;
                     bool inside = bracket >= 0 || guildPage || collision != null ? bounds.Contains(new Rectangle(child.Location, child.Size)) :
                         bounds.Contains(child.Location.X + child.Size.Width / 2, child.Location.Y + child.Size.Height / 2);
                     if (!inside)
-                        return Reject(setting ?? frame, $"「{target}」超出窗口", location: true);
+                        if (Rejected(setting ?? frame, $"「{target}」超出窗口", location: true)) return 0;
                 }
             }
             LayoutPieces.Arrange(window, pieces, (section, problem) =>
@@ -253,15 +300,20 @@ namespace Client.MirControls
                 return null;
             }
 
-            int Reject(LayoutSection section, string reason, bool location = false, int line = 0)
+            bool Rejected(LayoutSection section, string reason, bool location = false, int line = 0)
             {
                 if (line == 0)
                     line = location && section?.LocationLine > 0 ? section.LocationLine : section?.SizeLine > 0 ? section.SizeLine :
                         section?.ImageLine > 0 ? section.ImageLine : section?.Line ?? 0;
+                if (keep)
+                {
+                    Problem(line, $"「{state}」{reason}，照样摆上了；不要它就写 显示=否");
+                    return false;
+                }
                 Problem(line, $"「{state}」{reason}，这一状态用内置排列");
                 Restore(window);
                 LayoutPieces.Arrange(window, [], null, null);
-                return 0;
+                return true;
             }
 
             void Set(MirControl control, LayoutSection section, Point? location, bool allowImages, Action<int, string> problem)

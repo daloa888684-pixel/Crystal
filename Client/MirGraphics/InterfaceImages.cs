@@ -20,6 +20,7 @@ internal sealed class InterfaceImages : IDisposable
     /// <summary>这套界面自带的图库，没有就是空。</summary>
     internal VersionPictures Pictures { get; private init; }
     private ImageNumbers Numbers { get; init; }
+    internal bool AnySize => Numbers?.AnySize == true;
     private readonly string _directory;
     private readonly Action<string> _log;
     // 一次选择期间连缺图也记住，不在每次绘制时打开文件。

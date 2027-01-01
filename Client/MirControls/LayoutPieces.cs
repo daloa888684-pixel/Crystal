@@ -89,7 +89,7 @@ internal static class LayoutPieces
     {
         if (look.Dock == LayoutDock.None) return;
         var state = Windows.GetOrCreateValue(window);
-        if (window.Movable && state.Docked != null) return;
+        if (window.Movable && state.Docked != null && !LayoutStore.Reloading) return;
         state.Docked = look;
         if (!Waiting.Contains((window, look))) Waiting.Add((window, look));
     }
@@ -200,6 +200,7 @@ internal static class LayoutPieces
     /// <summary>每帧叫一次：补做停靠，换文字。</summary>
     internal static void Process()
     {
+        LayoutStore.Watch();
         for (int i = 0; i < Waiting.Count; i++)
         {
             var (window, look) = Waiting[i];

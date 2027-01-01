@@ -407,7 +407,7 @@ namespace Client.MirScenes.Dialogs
             LayoutStore.Restore(this);
             _arranged = state;
             _expanded = expanded;
-            var window = file?.Find(state + "/窗口");
+            var window = file?.Find(state + "/窗口") ?? file?.Find(LayoutStore.AnyState + "窗口");
             bool ownArt = LayoutStore.HasImages(window);
             Arrange(expanded, ownArt, window?.Size != null, file != null);
             _fromFile = LayoutStore.Apply(this, BagLayouts.File, state, expanded ? 0 : 40, CodeImages) > 0;
@@ -416,10 +416,15 @@ namespace Client.MirScenes.Dialogs
                 if (ownArt && window.Size == null) AutoSize = true;
                 if (Unusable(quest) is { } wrong)
                 {
-                    LayoutStore.Problem(BagLayouts.File, window?.Line ?? 0, $"「{state}」{wrong}，这个排列整个用内置的样子");
-                    LayoutStore.Restore(this);
-                    Arrange(expanded, false, false, false);
-                    _fromFile = false;
+                    // 搬别的版本的整套界面时，自带但对方没有的按钮常常落在外面，不为它退掉整个背包
+                    bool keep = InterfaceImages.Current?.AnySize == true;
+                    LayoutStore.Problem(BagLayouts.File, window?.Line ?? 0, $"「{state}」{wrong}，{(keep ? "照样摆上了；不要它就写 显示=否" : "这个排列整个用内置的样子")}");
+                    if (!keep)
+                    {
+                        LayoutStore.Restore(this);
+                        Arrange(expanded, false, false, false);
+                        _fromFile = false;
+                    }
                 }
             }
             KeepOnScreen();
@@ -438,7 +443,7 @@ namespace Client.MirScenes.Dialogs
             int cell = Array.FindIndex(cells, Outside);
             if (cell >= 0) return $"的第 {(_expanded ? cell : cell % 40) + 1} 格在窗口（{Size.Width}×{Size.Height}）外面，点不到";
             foreach (var (name, button) in new[] { ("物品一", ItemButton), ("物品二", ItemButton2), ("任务", QuestButton), ("关闭", CloseButton) })
-                if (Outside(button) && !(_singlePage && button == ItemButton2)) return $"的「{name}」按钮在窗口（{Size.Width}×{Size.Height}）外面，点不到";
+                if (!button.LayoutHidden && Outside(button) && !(_singlePage && button == ItemButton2)) return $"的「{name}」按钮在窗口（{Size.Width}×{Size.Height}）外面，点不到";
             return null;
         }
 

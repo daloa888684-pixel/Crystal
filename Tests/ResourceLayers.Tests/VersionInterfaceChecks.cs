@@ -153,6 +153,24 @@ internal static class VersionInterfaceChecks
             Check(bag.Controls[0] == gauge && bag.Controls.Count(c => c is LayoutText) == 1, "重排时不重复加、不重头放");
         }
 
+        // 搬来的底图比自带的小，自带控件落在外面：只提示，不把整个窗口退回去
+        Put(BagLayouts.File, $"[{state}/CloseButton]\n位置=336,6\n[{state}/QuestButton]\n位置=900,6\n");
+        using (var bag = new InventoryDialog())
+        {
+            bag.SetLayout(BagLayoutKind.TwoPages, false);
+            Check(bag.CloseButton.Location == new Point(336, 6) && bag.QuestButton.Location == new Point(900, 6), $"背包按钮在外面也照摆 {bag.CloseButton.Location} {bag.QuestButton.Location}");
+
+            // 边改边看：存盘后马上按新的摆，删掉的段也回到自带位置
+            Settings.WatchLayoutFiles = true;
+            LayoutStore.Watch();
+            Put(BagLayouts.File, $"[{state}/CloseButton]\n位置=300,20\n显示=否\n");
+            Thread.Sleep(600);
+            LayoutPieces.Process();
+            Settings.WatchLayoutFiles = false;
+            Check(bag.CloseButton.Location == new Point(300, 20) && !bag.CloseButton.Visible && bag.QuestButton.Location.X < 300, $"存盘后马上重摆 {bag.CloseButton.Location} {bag.QuestButton.Location}");
+        }
+        Put(BagLayouts.File, bagFile);
+
         // 换回自带，什么都不留下
         InterfaceImages.SelectForLogin("自带");
         using (var bag = new InventoryDialog())
@@ -180,6 +198,11 @@ internal static class VersionInterfaceChecks
             LayoutPieces.Process();
             Check(map.Location == new Point(width - map.Size.Width - 10, 10), $"{width} 小地图停靠 {map.Location}");
         }
+
+        Put("MiniMapDialog", "[展开/MailButton]\n位置=900,900\n[展开/BigMapButton]\n位置=7,8\n");
+        using (var map = scene.MiniMapDialog = new MiniMapDialog())
+            Check(map.MailButton.Location == new Point(900, 900) && map.BigMapButton.Location == new Point(7, 8) &&
+                File.ReadAllText("Error.txt").Contains("照样摆上了"), "一个按钮在外面，别的照样按文件，不把整个窗口退回去");
 
         // 没有单独列出状态的窗口统一用「常规」，能藏整个窗口
         Settings.ScreenWidth = Settings.Resolution = 1024;

@@ -738,7 +738,7 @@ namespace Client.MirScenes.Dialogs
         private Rectangle _text;
 
         /// <summary>聊天文字画在哪里。布局文件写了「文字区」就按文件，行数跟着高度走，宽度变了旧消息重新折行。</summary>
-        private void SetTextArea()
+        internal void SetTextArea()
         {
             int rows = WindowSize == 0 ? 4 : WindowSize == 1 ? 7 : 11, width = _text.Width;
             _text = LayoutStore.Area(nameof(ChatDialog), PanelLayouts.States(nameof(ChatDialog))[WindowSize], "文字区",
