@@ -8,6 +8,7 @@ namespace GomImportCheck.App;
 internal sealed class QuickPage : UserControl
 {
     private readonly TextBox _source = new() { Name = "QuickSource", Dock = DockStyle.Fill, PlaceholderText = "把版本文件夹拖到这里，或点右边选择" };
+    private readonly TextBox _pictures = new() { Name = "QuickPictures", Dock = DockStyle.Fill, PlaceholderText = "可选，按原图库名分文件夹" };
     private readonly TextBox _output = new() { Name = "QuickOutput", Dock = DockStyle.Fill, PlaceholderText = "最后一级由工具新建" };
     private readonly Button _pick = ButtonOf("QuickPick", "选版本…"), _parent = ButtonOf("QuickParent", "换位置…");
     private readonly Button _start = ButtonOf("QuickStart", "一键转"), _resume = ButtonOf("QuickResume", "继续上次");
@@ -23,6 +24,7 @@ internal sealed class QuickPage : UserControl
     private bool _setting;
     public bool Busy { get; private set; }
     public string Version { set { if (!Busy) _source.Text = Clean(value); } }
+    public string Pictures { set { if (!Busy) _pictures.Text = Clean(value); } }
     private static string Clean(string path) => path.Trim().Trim('"');
     private static Button ButtonOf(string name, string text) => new()
     {
@@ -43,7 +45,7 @@ internal sealed class QuickPage : UserControl
             Text = "只读检查  →  搬到新目录  →  本机试开  →  进游戏试走  →  停服并出报告",
             AutoSize = true, Padding = new Padding(0, 2, 0, 10)
         }, 0, 0);
-        var paths = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, RowCount = 2, Margin = Padding.Empty };
+        var paths = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, RowCount = 3, Margin = Padding.Empty };
         paths.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         paths.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         paths.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -56,6 +58,12 @@ internal sealed class QuickPage : UserControl
         }
         Row(0, "版本文件夹", _source, _pick);
         Row(1, "新结果目录", _output, _parent);
+        var choosePictures = ButtonOf("QuickPickPictures", "选导图…");
+        Row(2, "导出的图片", _pictures, choosePictures);
+        choosePictures.Click += (_, _) =>
+        {
+            if (!Busy && Choose("选择按图库名分组的图片文件夹") is { } path) Pictures = path;
+        };
         page.Controls.Add(paths, 0, 1);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(3, 8, 0, 0) };
         _start.FlatStyle = FlatStyle.Flat;
@@ -115,7 +123,7 @@ internal sealed class QuickPage : UserControl
 
     private void EnableActions()
     {
-        _source.Enabled = _output.Enabled = _pick.Enabled = _load.Enabled = !Busy;
+        _source.Enabled = _output.Enabled = _pictures.Enabled = _pick.Enabled = _load.Enabled = !Busy;
         _parent.Enabled = !Busy && Clean(_source.Text).Length > 0;
         _start.Enabled = _parent.Enabled && Clean(_output.Text).Length > 0;
         _start.Text = _job == null ? "一键转" : "另转一份";
@@ -137,7 +145,7 @@ internal sealed class QuickPage : UserControl
     private void Display(QuickTrial.Overview job)
     {
         _setting = true;
-        try { _source.Text = job.Source; _output.Text = job.Root; }
+        try { _source.Text = job.Source; _output.Text = job.Root; _pictures.Text = job.Pictures; }
         finally { _setting = false; }
         _job = job;
         Status(job.Heading, job.Finished ? Color.SeaGreen : Color.Firebrick);
@@ -195,6 +203,12 @@ internal sealed class QuickPage : UserControl
             if (Path.GetFileNameWithoutExtension(info.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
                 info.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
             foreach (var arg in new[] { QuickTrial.Argument, "--源", source, "--输出", destination }) info.ArgumentList.Add(arg);
+            string pictures = Clean(_pictures.Text);
+            if (pictures.Length > 0)
+            {
+                info.ArgumentList.Add("--图片");
+                info.ArgumentList.Add(pictures);
+            }
             if (resume) info.ArgumentList.Add(QuickTrial.Resume);
             using var child = Process.Start(info) ?? throw new UserException("没能启动一键转。");
             var errors = child.StandardError.ReadToEndAsync();

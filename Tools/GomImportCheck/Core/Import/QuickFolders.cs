@@ -20,6 +20,7 @@ internal sealed class QuickFolders : IDisposable
     internal sealed class Job
     {
         public string Source { get; init; } = "";
+        public string Pictures { get; set; } = "";
         public string Root { get; init; } = "";
         public string Id { get; init; } = "";
         public QuickStep Step { get; set; }

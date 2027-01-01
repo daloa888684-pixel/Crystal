@@ -91,7 +91,7 @@ internal sealed class MainForm : Form
 
         _pickSource.Click += async (_, _) => { if (PickFolder(_source.Text) is { } path) await ScanAsync(path); };
         _pickOutput.Click += (_, _) => { if (PickFolder(Path.GetDirectoryName(_output.Text) ?? "") is { } path) _output.Text = Path.Combine(path, Path.GetFileName(Report.DefaultOutput(_source.Text.Length > 0 ? _source.Text : "版本"))); };
-        _pictures.TextChanged += (_, _) => _import.Pictures = _pictures.Text.Trim().Trim('"');
+        _pictures.TextChanged += (_, _) => _import.Pictures = _quick.Pictures = _pictures.Text.Trim().Trim('"');
         _pickPictures.Click += (_, _) => { if (PickFolder(_pictures.Text) is { } path) _pictures.Text = path; };
         _source.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await ScanAsync(_source.Text); } };
         _start.Click += async (_, _) => await ScanAsync(_source.Text);

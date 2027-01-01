@@ -24,7 +24,7 @@ internal sealed class ResourceSettings : Form
         ClientSize = new(532, 282);
         var save = new Button { Text = "保存", Location = new(326, 238), Size = new(90, 30) };
         var cancel = new Button { Text = "取消", Location = new(426, 238), Size = new(90, 30), DialogResult = DialogResult.Cancel };
-        Controls.AddRange([_enabled, new Label { Text = "盛大客户端目录（选择包含 Data 的文件夹）", AutoSize = true, Location = new(16, 49) },
+        Controls.AddRange([_enabled, new Label { Text = "盛大客户端目录（只用导图补丁时可留空）", AutoSize = true, Location = new(16, 49) },
             _folder, _browse, new Label { Text = "补丁版本", AutoSize = true, Location = new(16, 113) }, _version, _status, save, cancel]);
         AcceptButton = save;
         CancelButton = cancel;

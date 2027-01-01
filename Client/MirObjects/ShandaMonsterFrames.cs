@@ -14,12 +14,12 @@ public readonly record struct ShandaMonsterFrames(string LibraryName, FrameSet F
         result = default;
         if (!ShandaLooks.IsOriginal(image)) return false;
 
-        int slot = ShandaLooks.ScriptNumber(image) % 10;
+        int slot = ShandaLooks.ScriptNumber(image) % ShandaLooks.MonsterImagesPerVolume;
         FrameSet frames = layout switch
         {
             // 短排法从 208 到 279 暂按每方向 9 张，不能借下一只的站立图。
             ShandaMonsterLayout.Short280 => Create(slot * 280, 8, 192, 208, 9),
-            ShandaMonsterLayout.Common360 => Create(slot * 360, 10, 240, 260, 10),
+            ShandaMonsterLayout.Common360 => Create(slot * ShandaLooks.DefaultMonsterFrames, ShandaLooks.DefaultMonsterStride, ShandaLooks.DefaultMonsterStruck, ShandaLooks.DefaultMonsterDie, 10),
             _ => null
         };
         if (frames == null) return false;

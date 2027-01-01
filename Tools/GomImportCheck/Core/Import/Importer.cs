@@ -16,6 +16,7 @@ public sealed partial class Importer
     private readonly ImportOptions _options;
     private readonly Action<string> _progress;
     private readonly ScanResult _scan;
+    private readonly List<ExportedArt.Use> _artwork = [];
     private readonly ImportResult _result;
     private ReferenceNames _names = null!;
     private List<FieldRule> _rules = [];
@@ -44,7 +45,7 @@ public sealed partial class Importer
     {
         using var blank = new Engine();
         Reload();
-        var options = Checked(new ImportOptions { Version = scan.Version.Root, Server = blank.Sandbox, Output = output, Trial = false });
+        var options = Checked(new ImportOptions { Version = scan.Version.Root, Server = blank.Sandbox, Output = output, Trial = false, Pictures = scan.Pictures.Source });
         return RunChecked(options, scan, progress, true);
     });
 
@@ -107,6 +108,7 @@ public sealed partial class Importer
         ListItemUses();
         _progress("核对出生点、地图、对话和商店…");
         _result.Checks.Inspect(_scan, _result);
+        _result.Artwork = ExportedArt.Build(_result, _artwork, _progress);
 
         _progress("存盘，再用引擎读回来核对…");
         Envir.Main.SaveDB();
@@ -529,10 +531,24 @@ public sealed partial class Importer
                     item.Shape = (short)ShandaNumber(WornLook(type)!, LookNumber(row, "Shape"), name, item.Shape);
             }
             if (color.HasValue) _result.ItemNameColors[item.Index] = color.Value;
+            if (!_options.UseShandaNumbers && (item.RequiredClass & RequiredClass.WarWizTao) != 0)
+            {
+                if (fields.Contains(Import.Tables.Look)) RememberArt(LookBook.Icon, row.Text("Looks"), image => item.Image = image);
+                if (fields.Contains(Import.Tables.Shape) && WornLook(type) is LookBook.Armour or LookBook.Weapon)
+                    RememberArt(WornLook(type)!, row.Text("Shape"), image => item.Shape = (short)image);
+            }
             _result.Items.Add(item);
             TrackItemUse(item, row, mode);
         }
         if (lastDigit > 0) _result.Warnings.Add($"有 {lastDigit} 件物品的名字结尾带数字或方括号，引擎显示时会把这一段去掉（只是显示，脚本和爆率不受影响）");
+    }
+
+    private void RememberArt(string kind, string raw, Action<ushort> set)
+    {
+        if (!decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal n) || n != decimal.Truncate(n)) return;
+        string number = n.ToString("0", CultureInfo.InvariantCulture);
+        if (!TryShandaNumber(kind, number, out int image) || _result.Looks.ManualArtwork(kind, number)) return;
+        _artwork.Add(new(kind, number, (ushort)image, set));
     }
 
     private static string FirstText(Row row, params string[] columns) => columns.Select(row.Text).FirstOrDefault(t => t.Length > 0) ?? "";
@@ -798,6 +814,8 @@ public sealed partial class Importer
             }
             if (_options.UseShandaNumbers && special.Contains(Import.Tables.Look))
                 monster.Image = (Monster)ShandaNumber(LookBook.Monster, appr, name, (int)monster.Image);
+            if (!_options.UseShandaNumbers && special.Contains(Import.Tables.Look))
+                RememberArt(LookBook.Monster, row.Text("Appr"), image => monster.Image = (Monster)image);
             _result.Monsters.Add(monster);
             var basis = _result.Looks[LookBook.Monster, appr].Basis;
             bool imageUncertain = special.Contains(Import.Tables.Look) &&

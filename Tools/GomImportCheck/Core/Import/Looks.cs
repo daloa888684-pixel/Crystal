@@ -48,6 +48,16 @@ public sealed class LookBook
     private readonly Dictionary<string, List<(int Gom, int Engine)>> _pairs = [];
 
     public IEnumerable<LookEntry> Entries => _entries.Values;
+
+    internal bool ManualArtwork(string kind, string number) => _filled.ContainsKey((kind, number));
+
+    internal void MarkArtwork(string kind, string number, ushort encoded, string library)
+    {
+        if (!_entries.TryGetValue((kind, number), out var entry)) return;
+        entry.Target = encoded;
+        entry.Basis = LookBasis.Shanda;
+        entry.Detail = $"已按原编号读取 {library} 导出的图片";
+    }
     public LookEntry this[string kind, string number] => _entries[(kind, number)];
 
     public void ReadFilled(string path)

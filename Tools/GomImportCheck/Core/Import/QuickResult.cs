@@ -33,7 +33,7 @@ internal static class QuickResult
         bool finished = state.Step == QuickStep.Finished && string.IsNullOrEmpty(state.Problem);
         string title = finished ? "能进游戏，基础玩法已走通" : $"还不能确认能玩，停在{Stage(state.Step)}";
         var todo = state.Missing.Prepend(state.Problem).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToArray();
-        return new(state.Source, state.Root, finished, title, todo, state.Done.ToArray());
+        return new(state.Source, state.Root, finished, title, todo, state.Done.ToArray(), state.Pictures);
     }
 
     internal static void Write(QuickFolders job)
@@ -73,6 +73,8 @@ internal static class QuickResult
             page.Append($"<a href=\"检查-{state.CheckNumber}/报告.html\">查看检查明细</a>");
         if (File.Exists(Path.Combine(job.CopyRoot, "搬入报告.html")))
             page.Append($"<a href=\"搬入-{state.Batch}/搬入报告.html\">查看搬入明细</a>");
+        if (File.Exists(Path.Combine(job.CopyRoot, ExportedArt.FileName)))
+            page.Append($"<a href=\"搬入-{state.Batch}/{ExportedArt.FileName}\">要导哪些图</a>");
         page.Append("</body></html>");
         job.Put(QuickFolders.Page, page.ToString());
     }

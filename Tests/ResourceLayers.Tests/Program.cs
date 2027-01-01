@@ -1,6 +1,12 @@
 using Client.MirGraphics;
 using static SampleLibrary;
 
+if (args is ["--导图图层自检", var patchClient])
+{
+    ExportedLayerChecks.Run(Path.GetFullPath(patchClient));
+    return;
+}
+
 bool measure = args is ["--large-library-on" or "--large-library-off"];
 bool images = args is ["--interface-images"];
 bool panels = args is ["--主界面布局"];

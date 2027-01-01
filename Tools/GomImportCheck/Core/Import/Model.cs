@@ -74,6 +74,7 @@ public sealed class ImportResult
     public HashSet<string> Recipes { get; } = new(StringComparer.OrdinalIgnoreCase);
     public string Report { get; set; } = "";
     public TrialStart? Start { get; set; }
+    internal ExportedArt? Artwork { get; set; }
 }
 
 /// <summary>保留套装来源。已启用的行列出生成值，草稿列出不能确认的原因。</summary>

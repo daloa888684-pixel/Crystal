@@ -5,7 +5,7 @@ namespace Client.MirGraphics;
 internal sealed partial class ShandaResources
 {
     // 分卷暂按每卷 25 组男女，等有实图再调整。视图复用同一分卷，不重复打开文件。
-    private const int ShapesPerVolume = 25;
+
     private readonly Dictionary<(string Part, int Shape, MirGender Gender, MLibrary Fallback), MLibrary> players = new();
 
     internal MLibrary Armour(int shape, MirGender gender) =>
@@ -30,9 +30,8 @@ internal sealed partial class ShandaResources
 
     private MLibrary CreatePart(string part, int shape, MirGender gender, MLibrary fallback)
     {
-        int volume = shape / ShapesPerVolume + 1;
-        int slot = shape % ShapesPerVolume;
-        string name = volume == 1 ? part : FormattableString.Invariant($"{part}{volume}");
+        int slot = shape % ShandaLooks.PlayerShapesPerVolume;
+        string name = ShandaLooks.PlayerLibrary(part, shape);
         int offset = gender != MirGender.Female ? 0 : part == "Weapon" ? 416 : 808;
 
         int Map(int index) => ShandaPlayerFrames.TryMap(slot, gender, index - offset, out int frame) ? frame : -1;

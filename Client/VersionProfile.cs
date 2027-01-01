@@ -103,17 +103,24 @@ internal sealed record VersionProfile(string Game, string Original, string Patch
     private static VersionProfile Bind(string game, ResourceChoice choice, Options local)
     {
         if (!choice.Enabled) return null;
-        string original = LocalDirectory(choice.Original);
-        if (original == null || Inside(game, original) || Inside(original, Path.TrimEndingDirectorySeparator(game)))
-            throw local.Error("盛大目录", "盛大目录必须是独立的本机目录，不能与本客户端重叠或经由链接");
-        string data = Resolve(original, "Data");
-        if (!Directory.Exists(data) || !Directory.EnumerateFiles(data).Any(file =>
-            ShandaLibrary.Accepts(file) && Resolve(data, Path.GetFileName(file)) != null &&
-            File.Exists(Resolve(data, Path.ChangeExtension(Path.GetFileName(file),
-                file.EndsWith(".wzl", IgnoreCase) ? ".wzx" : ".wix")))))
-            throw local.Error("盛大目录", "Data 中没有配对的 WZL/WZX 或 WIL/WIX 图库");
-
+        string original = null;
         string id = choice.Version;
+        if (choice.Original.Length != 0)
+        {
+            original = LocalDirectory(choice.Original);
+            if (original == null || Inside(game, original) || Inside(original, Path.TrimEndingDirectorySeparator(game)))
+                throw local.Error("盛大目录", "盛大目录必须是独立的本机目录，不能与本客户端重叠或经由链接");
+            string data = Resolve(original, "Data");
+            if (!Directory.Exists(data) || !Directory.EnumerateFiles(data).Any(file =>
+                ShandaLibrary.Accepts(file) && Resolve(data, Path.GetFileName(file)) != null &&
+                File.Exists(Resolve(data, Path.ChangeExtension(Path.GetFileName(file),
+                    file.EndsWith(".wzl", IgnoreCase) ? ".wzx" : ".wix")))))
+                throw local.Error("盛大目录", "Data 中没有配对的 WZL/WZX 或 WIL/WIX 图库");
+        }
+        else if (id.Length == 0)
+        {
+            throw local.Error("版本", "只用导出的图片时，请选择已转换的版本补丁。");
+        }
         if (id.Length == 0) return new(game, original, null, "不选补丁", false, new(48, 32));
         if (!ValidId(id)) throw local.Error("版本", "版本文件夹名称无效");
         string patch = Resolve(game, Path.Combine(Patches, id));
@@ -207,6 +214,7 @@ internal sealed record VersionProfile(string Game, string Original, string Patch
     {
         if (!ValidPart(name) || name.Contains('.') || !AllowedPatch(name + ".Lib")) return null;
         string stem = Path.Combine("Data", name);
+        if (Original == null) return new(enginePatch, Resolve(Patch, stem + ".Lib"));
         string original = null;
         foreach (string ext in new[] { ".wzl", ".wil" })
         {

@@ -66,7 +66,8 @@ public static class Converter
         var result = new ConvertResult
         {
             Scan = scan, Options = options, OutputDir = outputDir,
-            RecordDir = home == null ? Path.Combine(scan.Source, "转换记录") : Path.Combine(home, Path.GetFileName(scan.Source) + "_转换记录")
+            RecordDir = options.RecordDir.Length > 0 ? Path.GetFullPath(options.RecordDir) :
+                home == null ? Path.Combine(scan.Source, "转换记录") : Path.Combine(home, Path.GetFileName(scan.Source) + "_转换记录")
         };
         int total = scan.Libraries.Where(l => l.Selected).Sum(l => l.Images.Count), done = 0;
 

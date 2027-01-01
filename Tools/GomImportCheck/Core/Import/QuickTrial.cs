@@ -7,7 +7,7 @@ public static class QuickTrial
     public const string Resume = "--继续";
     public const string ResultFile = QuickFolders.Page;
 
-    public sealed record Overview(string Source, string Root, bool Finished, string Heading, string[] Priorities, string[] Done);
+    public sealed record Overview(string Source, string Root, bool Finished, string Heading, string[] Priorities, string[] Done, string Pictures = "");
 
     public static Overview Review(string destination) => QuickResult.Describe(QuickFolders.Inspect(destination));
 
@@ -22,10 +22,28 @@ public static class QuickTrial
         if (Console.IsErrorRedirected) Console.SetError(Utf8(Console.OpenStandardError()));
         try
         {
-            if (args is not [Argument, "--源", var source, "--输出", var output, ..] ||
-                !(args.Length == 5 || args is [_, _, _, _, _, Resume]))
-                throw new UserException("用法：--一键转 --源 版本文件夹 --输出 新目录 [--继续]。一键转不接受正式搬入等其他参数。");
-            using var job = QuickFolders.Open(source, output, args.Length == 6);
+            const string help = "用法：--一键转 --源 版本文件夹 --输出 新目录 [--图片 导图文件夹] [--继续]。";
+            if (args is not [Argument, "--源", var source, "--输出", var output, ..])
+                throw new UserException(help);
+            var (resume, pictures) = args[5..] switch
+            {
+                [] => (false, (string?)null),
+                [Resume] => (true, null),
+                ["--图片", var path] => (false, path),
+                ["--图片", var path, Resume] => (true, path),
+                _ => throw new UserException(help)
+            };
+            if (pictures != null)
+            {
+                pictures = Path.GetFullPath(pictures);
+                if (!Directory.Exists(pictures)) throw new UserException("找不到导图文件夹。");
+            }
+            using var job = QuickFolders.Open(source, output, resume);
+            if (pictures != null && !string.Equals(job.State.Pictures, pictures, StringComparison.OrdinalIgnoreCase))
+            {
+                job.State.Pictures = pictures;
+                job.State.Original = "";
+            }
             return Run(job).GetAwaiter().GetResult();
         }
         catch (Exception e)
@@ -67,7 +85,7 @@ public static class QuickTrial
             if (state.Step is QuickStep.Check or QuickStep.Convert)
             {
                 // 续跑搬入时仍在内存里解析版本，不重写前一次的检查明细。
-                var scan = Scanner.Scan(state.Source, Console.WriteLine);
+                var scan = Scanner.Scan(state.Source, Console.WriteLine, state.Pictures);
                 if (state.Step == QuickStep.Check)
                 {
                     state.CheckNumber = state.Attempt;

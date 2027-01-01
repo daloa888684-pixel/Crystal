@@ -30,6 +30,7 @@ public sealed class ConvertOptions
     /// 填了就只读这里的旧库，合并好的整库按原来的子文件夹位置另存到输出文件夹。
     /// </summary>
     public string BaseDir { get; set; } = "";
+    public string RecordDir { get; set; } = "";
 
     /// <summary>把 1×1 的全透明小图当成空号（有些导出工具用它代表“这个编号没有图”）。</summary>
     public bool TinyBlankAsEmpty { get; set; }

@@ -2,6 +2,18 @@
 public static class ShandaLooks
 {
     public const int Offset = 20000;
+    public const int PlayerShapesPerVolume = 25;
+    public const int MonsterImagesPerVolume = 10;
+    public const int DefaultMonsterFrames = 360;
+    public const int DefaultMonsterStride = 10;
+    public const int DefaultMonsterStruck = 240;
+    public const int DefaultMonsterDie = 260;
+
+    public static string PlayerLibrary(string part, int shape)
+    {
+        int volume = shape / PlayerShapesPerVolume + 1;
+        return volume == 1 ? part : FormattableString.Invariant($"{part}{volume}");
+    }
 
     public static bool IsOriginal(int image) => image is >= Offset and <= ushort.MaxValue;
 
@@ -18,5 +30,5 @@ public static class ShandaLooks
 
     // 暂按原编号 0..9 放 Mon1，10..19 放 Mon2，以后按实测分卷调整。
     public static string MonsterLibrary(int image) =>
-        IsOriginal(image) ? FormattableString.Invariant($"Mon{ScriptNumber(image) / 10 + 1}") : null;
+        IsOriginal(image) ? FormattableString.Invariant($"Mon{ScriptNumber(image) / MonsterImagesPerVolume + 1}") : null;
 }
