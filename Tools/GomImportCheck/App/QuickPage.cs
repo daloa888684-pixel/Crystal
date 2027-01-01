@@ -12,6 +12,7 @@ internal sealed class QuickPage : UserControl
     private readonly Button _pick = ButtonOf("QuickPick", "选版本…"), _parent = ButtonOf("QuickParent", "换位置…");
     private readonly Button _start = ButtonOf("QuickStart", "一键转"), _resume = ButtonOf("QuickResume", "继续上次");
     private readonly Button _load = ButtonOf("QuickLoad", "找回任务…"), _report = ButtonOf("QuickReport", "看完整报告");
+    private readonly Button _again = ButtonOf("QuickAgain", "再搬一次"), _undo = ButtonOf("QuickUndo", "撤回再搬");
     private readonly Label _status = new() { Name = "QuickStatus", Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
     private readonly RichTextBox _details = new()
     {
@@ -59,7 +60,7 @@ internal sealed class QuickPage : UserControl
         page.Controls.Add(paths, 0, 1);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(3, 8, 0, 0) };
         _start.FlatStyle = FlatStyle.Flat;
-        buttons.Controls.AddRange([_start, _resume, _load, _report]);
+        buttons.Controls.AddRange([_start, _resume, _load, _report, _again, _undo]);
         page.Controls.Add(buttons, 0, 2);
         page.Controls.Add(_status, 0, 3);
         page.Controls.Add(_bar, 0, 4);
@@ -71,6 +72,8 @@ internal sealed class QuickPage : UserControl
         _load.Click += (_, _) => { if (Choose("选择上次的一键转结果目录") is { } path) LoadJob(path); };
         _start.Click += async (_, _) => await Run(false);
         _resume.Click += async (_, _) => await Run(true);
+        _again.Click += async (_, _) => await Run(false, QuickTrial.Again);
+        _undo.Click += async (_, _) => await Run(false, QuickTrial.Undo);
         _report.Click += (_, _) => OpenReport();
         _source.TextChanged += (_, _) => { if (!_setting) Suggest(); };
         _output.TextChanged += (_, _) => { if (!_setting) ResetResult(); };
@@ -123,6 +126,7 @@ internal sealed class QuickPage : UserControl
         _start.ForeColor = _start.Enabled ? Color.White : SystemColors.ControlText;
         _resume.Enabled = !Busy && _job is { Finished: false };
         _report.Enabled = !Busy && _job != null && File.Exists(Path.Combine(_job.Root, QuickTrial.ResultFile));
+        _again.Enabled = _undo.Enabled = !Busy && _job is { Finished: true };
         _bar.Visible = Busy;
     }
 
@@ -176,14 +180,14 @@ internal sealed class QuickPage : UserControl
 
     internal void WaitToClose() => Status("正在试转，等本次试开正常结束后就能关闭。", Color.DarkGoldenrod);
 
-    private async Task Run(bool resume)
+    private async Task Run(bool resume, string? operation = null)
     {
         if (Busy || resume && _job is not { Finished: false }) return;
-        if (!resume && _job != null) Suggest(Path.GetDirectoryName(_job.Root));
+        if (operation == null && !resume && _job != null) Suggest(Path.GetDirectoryName(_job.Root));
         string source = Clean(_source.Text), destination = Clean(_output.Text);
         Busy = true;
         EnableActions();
-        Status(resume ? "正在核对并继续上次任务…" : "正在本机试转…", SystemColors.ControlText);
+        Status(operation == null ? resume ? "正在核对并继续上次任务…" : "正在本机试转…" : "正在核对停服和搬入清单…", SystemColors.ControlText);
         _details.Text = "正在准备，请稍候。";
         try
         {
@@ -194,7 +198,10 @@ internal sealed class QuickPage : UserControl
             };
             if (Path.GetFileNameWithoutExtension(info.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
                 info.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
-            foreach (var arg in new[] { QuickTrial.Argument, "--源", source, "--输出", destination }) info.ArgumentList.Add(arg);
+            string[] arguments = operation == null
+                ? [QuickTrial.Argument, "--源", source, "--输出", destination]
+                : [operation, "--输出", destination];
+            foreach (var arg in arguments) info.ArgumentList.Add(arg);
             if (resume) info.ArgumentList.Add(QuickTrial.Resume);
             using var child = Process.Start(info) ?? throw new UserException("没能启动一键转。");
             var errors = child.StandardError.ReadToEndAsync();
@@ -208,12 +215,26 @@ internal sealed class QuickPage : UserControl
             }
             await child.WaitForExitAsync();
             string reason = (await errors).Trim();
-            if (child.ExitCode is 0 or 1)
+            if (operation != null)
+            {
+                if (child.ExitCode != 0) throw new UserException(reason.Length > 0 ? reason : "再搬未完成。");
+                Status(operation == QuickTrial.Undo ? "已撤回" : "再搬完成", Color.SeaGreen);
+                if (operation == QuickTrial.Again && recent.TryPeek(out _))
+                {
+                    string path = recent.Last();
+                    if (File.Exists(path)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                }
+            }
+            else if (child.ExitCode is 0 or 1)
                 Display(QuickTrial.Review(destination));
             else
                 Explain(reason.Length > 0 ? reason : "这次试转没有完成，请核对目录。");
         }
-        catch (Exception error) { Explain(error.Message); }
+        catch (Exception error)
+        {
+            if (operation == null) Explain(error.Message);
+            else Status(error.Message, Color.Firebrick);
+        }
         finally { Busy = false; EnableActions(); }
     }
 }

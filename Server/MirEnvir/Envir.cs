@@ -2303,7 +2303,12 @@ namespace Server.MirEnvir
                     RuntimeGuard.Run("M2操作收尾", CancelMainLoopJobs);
                     RuntimeGuard.Run("停止充值服务", () => Recharge.RechargeSystem.Stop());
                 }
-                finally { _thread = null; }
+                finally
+                {
+                    _reimportLease?.Dispose();
+                    _reimportLease = null;
+                    _thread = null;
+                }
             }
         }
 
@@ -2787,7 +2792,7 @@ namespace Server.MirEnvir
 
         internal static bool ReadingMergeData { get; set; }
 
-        private bool LoadDatabase(string path, bool allowCreate, bool preserveScrolls = false)
+        private bool LoadDatabase(string path, bool allowCreate, bool preserveScrolls = false, Action<BinaryReader> readTail = null)
         {
             lock (LoadLock)
             {
@@ -2936,6 +2941,7 @@ namespace Server.MirEnvir
 
                     if (LoadVersion > 67)
                         RespawnTick = new RespawnTimer(reader);
+                    readTail?.Invoke(reader);
                 }
                 CatchUpCounters();
                 // 编辑库与运行库的物品实例不同，不能让旁路读库替换正在使用的建会材料。
@@ -3358,25 +3364,32 @@ namespace Server.MirEnvir
             return true;
         }
 
+        private FileStream _reimportLease;
+
         public void Start()
         {
             if (Running || _thread != null) return;
-            accountState = ReadState.Reading;
+            _reimportLease = ReimportOfflineLease.ForServer(Environment.CurrentDirectory);
+            try
+            {
+                accountState = ReadState.Reading;
+                ScriptVisuals.Load();
+                DropVisibility.Load();
+                EtSpawnControl.SetPaused(false, false);
+                MapParameters.Load();
+                SafeZoneRewards.Load();
+                GiftCodeRewards.Load();
+                DuelArena.Load();
+                Running = true;
 
-            ScriptVisuals.Load();
-            DropVisibility.Load();
-            EtSpawnControl.SetPaused(false, false);
-            MapParameters.Load();
-            SafeZoneRewards.Load();
-            GiftCodeRewards.Load();
-            DuelArena.Load();
-            Running = true;
-
-            _thread = new Thread(WorkLoop) { IsBackground = true };
-            try { _thread.Start(); }
+                _thread = new Thread(WorkLoop) { IsBackground = true };
+                _thread.Start();
+            }
             catch (Exception error)
             {
                 Running = false;
+                _reimportLease?.Dispose();
+                _reimportLease = null;
                 _thread = null;
                 RuntimeGuard.Report("启动主循环", error);
                 throw;

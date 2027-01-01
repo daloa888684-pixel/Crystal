@@ -80,6 +80,27 @@ internal sealed class QuickFolders : IDisposable
         catch { handle.Dispose(); throw; }
     }
 
+    internal static QuickFolders OpenFinished(string destination)
+    {
+        var snapshot = Inspect(destination);
+        var handle = new FileStream(Path.Combine(snapshot.Root, Lease), FileMode.Open, FileAccess.Read, FileShare.None);
+        try
+        {
+            using var reader = new StreamReader(handle, leaveOpen: true);
+            var state = ReadJob(snapshot.Root, reader.ReadToEnd());
+            if (state.Step != QuickStep.Finished || state.Batch < 1)
+                throw new UserException("请先完成第一次一键转。");
+            var job = new QuickFolders(snapshot.Root, state, handle);
+            // 只认本次一键转自己生成的批次。此处不沿着目录扫描账号存档。
+            foreach (string path in new[] { job.CopyRoot, job.Server, Path.Combine(job.Server, GameVersion.ResultMark) })
+                Reimport.RejectLink(path);
+            if (!File.Exists(Path.Combine(job.Server, GameVersion.ResultMark)))
+                throw new UserException("找不到一键转自己生成的试开目录。");
+            return job;
+        }
+        catch { handle.Dispose(); throw; }
+    }
+
     private static Job ReadJob(string root, string id)
     {
         var state = JsonSerializer.Deserialize<Job>(File.ReadAllText(Path.Combine(root, Record)));
@@ -122,7 +143,7 @@ internal sealed class QuickFolders : IDisposable
         return full;
     }
 
-    private static void CheckParents(string path)
+    internal static void CheckParents(string path)
     {
         for (DirectoryInfo? d = new(path); d != null; d = d.Parent)
         {

@@ -6,12 +6,14 @@ public static class QuickTrial
     public const string Argument = "--一键转";
     public const string Resume = "--继续";
     public const string ResultFile = QuickFolders.Page;
+    public const string Again = "--再搬";
+    public const string Undo = "--撤回再搬";
 
     public sealed record Overview(string Source, string Root, bool Finished, string Heading, string[] Priorities, string[] Done);
 
     public static Overview Review(string destination) => QuickResult.Describe(QuickFolders.Inspect(destination));
 
-    public static bool Handles(string[] args) => args.Any(a => a is Argument or Resume or QuickHost.Argument);
+    public static bool Handles(string[] args) => args.Any(a => a is Argument or Resume or Again or Undo or QuickHost.Argument);
 
     public static int Command(string[] args)
     {
@@ -22,6 +24,12 @@ public static class QuickTrial
         if (Console.IsErrorRedirected) Console.SetError(Utf8(Console.OpenStandardError()));
         try
         {
+            if (args is [Again or Undo, "--输出", var previous])
+            {
+                using var finished = QuickFolders.OpenFinished(previous);
+                Console.WriteLine(Reimport.Run(finished, args[0] == Undo, Console.WriteLine));
+                return 0;
+            }
             if (args is not [Argument, "--源", var source, "--输出", var output, ..] ||
                 !(args.Length == 5 || args is [_, _, _, _, _, Resume]))
                 throw new UserException("用法：--一键转 --源 版本文件夹 --输出 新目录 [--继续]。一键转不接受正式搬入等其他参数。");
@@ -93,6 +101,7 @@ public static class QuickTrial
                     throw new UserException(verdict.Title + "。" + verdict.Text);
                 if (QuickFolders.Stamp(state.Source, false) != stamp) throw new UserException("版本在搬入期间变了，请重新检查。");
                 Isolate(job.Server);
+                Reimport.RecordFirst(job);
                 state.Seal = QuickFolders.Stamp(job.Server, true);
                 ReportStep($"已用空库搬入第 {state.Batch} 批，沿用默认外观编号。");
                 state.Step = QuickStep.Start;
@@ -119,7 +128,7 @@ public static class QuickTrial
         return state.Step == QuickStep.Finished ? 0 : 1;
     }
 
-    private static void Isolate(string folder)
+    internal static void Isolate(string folder)
     {
         string config = Directory.CreateDirectory(Path.Combine(folder, "Configs")).FullName;
         var main = new InIReader(Path.Combine(config, "Setup.ini"));

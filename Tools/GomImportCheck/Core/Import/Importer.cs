@@ -43,6 +43,9 @@ public sealed partial class Importer
     internal static ImportResult RunFresh(ScanResult scan, string output, Action<string> progress) => Scanner.Alone(() =>
     {
         using var blank = new Engine();
+        // This is a tool-owned scratch directory. Use a new world so an earlier import's
+        // storage state never gets reused to initialize another blank database.
+        new Envir().SaveDB();
         Reload();
         var options = Checked(new ImportOptions { Version = scan.Version.Root, Server = blank.Sandbox, Output = output, Trial = false });
         return RunChecked(options, scan, progress, true);
