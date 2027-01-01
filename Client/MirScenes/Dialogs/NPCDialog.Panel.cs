@@ -36,6 +36,7 @@ namespace Client.MirScenes.Dialogs
             _panelNext = null;
             if (_panel == null || _panel.Instance != frame.Instance || _panel.Anchor != frame.Anchor || frame.Reset) _panelPlaced = false;
             _panel = frame;
+            HideTooltip(); // 旧的字没了，它带出来的说明也收掉
             BigButtons.Clear();
             BigButtonDialog.Hide();
             NewText(GameScene.Scene.PrepareCurrencySpeech(frame.Lines));
