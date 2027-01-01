@@ -8,6 +8,9 @@ namespace Server
         {
             Name = "M2HintBackground", MaxLength = 7, PlaceholderText = "留空使用原色"
         };
+        private readonly CheckBox _createWarrior = new() { AutoSize = true, Name = "AllowWarriorCheckBox", Text = "允许创建战士" };
+        private readonly CheckBox _createWizard = new() { AutoSize = true, Name = "AllowWizardCheckBox", Text = "允许创建法师" };
+        private readonly CheckBox _createTaoist = new() { AutoSize = true, Name = "AllowTaoistCheckBox", Text = "允许创建道士" };
         private readonly CheckBox _showCombatPower = new() { AutoSize = true, Name = "ShowCombatPower", Text = "显示战斗力" };
         private readonly NumericUpDown _extraEquipButtonX = new() { Name = "ExtraEquipButtonX", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
         private readonly NumericUpDown _extraEquipButtonY = new() { Name = "ExtraEquipButtonY", Maximum = ServerPackets.ClientDisplayOptions.MaximumCoordinate };
@@ -154,6 +157,7 @@ namespace Server
                     M2OptionLayout.Group("账号与进服", (null, AccountCheckBox), (null, PasswordCheckBox),
                         (null, LoginCheckBox), (null, StartGameCheckBox)),
                     M2OptionLayout.Group("角色创建与删除", (null, NCharacterCheckBox), (null, DCharacterCheckBox),
+                        (null, _createWarrior), (null, _createWizard), (null, _createTaoist),
                         (null, AllowAssassinCheckBox), (null, AllowArcherCheckBox))
                 },
                 new Control[]

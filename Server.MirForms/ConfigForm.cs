@@ -45,8 +45,12 @@ namespace Server
             NCharacterCheckBox.Checked = Settings.AllowNewCharacter;
             DCharacterCheckBox.Checked = Settings.AllowDeleteCharacter;
             StartGameCheckBox.Checked = Settings.AllowStartGame;
-            AllowAssassinCheckBox.Checked = Settings.AllowCreateAssassin;
-            AllowArcherCheckBox.Checked = Settings.AllowCreateArcher;
+            var classes = Settings.AllowedCreationClasses;
+            _createWarrior.Checked = classes.Allows(MirClass.Warrior);
+            _createWizard.Checked = classes.Allows(MirClass.Wizard);
+            _createTaoist.Checked = classes.Allows(MirClass.Taoist);
+            AllowAssassinCheckBox.Checked = classes.Allows(MirClass.Assassin);
+            AllowArcherCheckBox.Checked = classes.Allows(MirClass.Archer);
             WarehousePasswordCheckBox.Checked = Settings.RequireStoragePassword;
             Resolution_textbox.Text = Settings.AllowedResolution.ToString();
             ObserveCheckBox.Checked = Settings.AllowObserve;
@@ -188,8 +192,13 @@ namespace Server
             Settings.AllowNewCharacter = NCharacterCheckBox.Checked;
             Settings.AllowDeleteCharacter = DCharacterCheckBox.Checked;
             Settings.AllowStartGame = StartGameCheckBox.Checked;
-            Settings.AllowCreateAssassin = AllowAssassinCheckBox.Checked;
-            Settings.AllowCreateArcher = AllowArcherCheckBox.Checked;
+            var classes = CreationClasses.None;
+            if (_createWarrior.Checked) classes |= CreationClasses.Warrior;
+            if (_createWizard.Checked) classes |= CreationClasses.Wizard;
+            if (_createTaoist.Checked) classes |= CreationClasses.Taoist;
+            if (AllowAssassinCheckBox.Checked) classes |= CreationClasses.Assassin;
+            if (AllowArcherCheckBox.Checked) classes |= CreationClasses.Archer;
+            Settings.AllowedCreationClasses = classes;
             Settings.RequireStoragePassword = WarehousePasswordCheckBox.Checked;
             Settings.AllowObserve = ObserveCheckBox.Checked;
 

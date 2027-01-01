@@ -106,9 +106,10 @@ namespace Server
                            AllowNewCharacter = true,
                            AllowDeleteCharacter = true,
                            AllowStartGame = false,
-                           AllowCreateAssassin = true,
-                           AllowCreateArcher = true,
                            RequireStoragePassword = true;
+
+        public static volatile CreationClasses AllowedCreationClasses = CreationClasses.All;
+        public static CreationClasses OpenCreationClasses => AllowNewCharacter ? AllowedCreationClasses : CreationClasses.None;
 
         public static volatile ServerPackets.ClientDisplayOptions ClientDisplay = new();
         public static volatile string InterfaceSkin;
@@ -521,8 +522,7 @@ namespace Server
             AllowNewCharacter = Reader.ReadBoolean("Permission", "AllowNewCharacter", AllowNewCharacter);
             AllowDeleteCharacter = Reader.ReadBoolean("Permission", "AllowDeleteCharacter", AllowDeleteCharacter);
             AllowStartGame = Reader.ReadBoolean("Permission", "AllowStartGame", AllowStartGame);
-            AllowCreateAssassin = Reader.ReadBoolean("Permission", "AllowCreateAssassin", AllowCreateAssassin);
-            AllowCreateArcher = Reader.ReadBoolean("Permission", "AllowCreateArcher", AllowCreateArcher);
+            AllowedCreationClasses = MirEnvir.CharacterCreationConfig.Read(Reader);
             RequireStoragePassword = Reader.ReadBoolean("Permission", "RequireStoragePassword", RequireStoragePassword);
             AllowedResolution = Reader.ReadInt32("Permission", "MaxResolution", AllowedResolution);
             var panelDefaults = new ServerPackets.ClientDisplayOptions();
@@ -956,8 +956,7 @@ namespace Server
             Reader.Write("Permission", "AllowNewCharacter", AllowNewCharacter);
             Reader.Write("Permission", "AllowDeleteCharacter", AllowDeleteCharacter);
             Reader.Write("Permission", "AllowStartGame", AllowStartGame);
-            Reader.Write("Permission", "AllowCreateAssassin", AllowCreateAssassin);
-            Reader.Write("Permission", "AllowCreateArcher", AllowCreateArcher);
+            MirEnvir.CharacterCreationConfig.Write(Reader, AllowedCreationClasses);
             Reader.Write("Permission", "RequireStoragePassword", RequireStoragePassword);
             Reader.Write("Permission", "MaxResolution", AllowedResolution);
             var panel = ClientDisplay;

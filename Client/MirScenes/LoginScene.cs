@@ -20,6 +20,7 @@ namespace Client.MirScenes
 
         private MirMessageBox _connectBox;
         private int _versionAttempt = -1;
+        private CreationClasses _creationClasses = CreationClasses.All;
 
         private InputKeyDialog _ViewKey;
 
@@ -116,7 +117,9 @@ namespace Client.MirScenes
             switch (p.Index)
             {
                 case (short)ServerPacketIds.Connected:
-                    if (p is S.Connected { SupportsGomMessages: true } greeting)
+                    var greeting = (S.Connected)p;
+                    _creationClasses = greeting.AllowedClasses;
+                    if (greeting.SupportsGomMessages)
                         Network.Enqueue(new C.GomMessagesReady { SupportsStyledChat = greeting.SupportsStyledChat });
                     if (!Network.Connected)
                         SendVersion();
@@ -357,7 +360,7 @@ namespace Client.MirScenes
             SelectScene CreateSelection()
             {
                 InterfaceImages.SelectForLogin(p.InterfaceSkin);
-                return new SelectScene(p.Characters);
+                return new SelectScene(p.Characters, _creationClasses);
             }
 
             if (Network.CrossPassport.Length != 0 && p.Characters.Count == 1)

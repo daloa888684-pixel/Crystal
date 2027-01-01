@@ -4156,15 +4156,7 @@ namespace Server.MirEnvir
                 return;
             }
 
-            if (p.Class != MirClass.Warrior && p.Class != MirClass.Wizard && p.Class != MirClass.Taoist &&
-                p.Class != MirClass.Assassin && p.Class != MirClass.Archer)
-            {
-                c.Enqueue(new ServerPackets.NewCharacter { Result = 3 });
-                return;
-            }
-
-            if (p.Class == MirClass.Assassin && !Settings.AllowCreateAssassin ||
-                p.Class == MirClass.Archer && !Settings.AllowCreateArcher)
+            if (!Settings.AllowedCreationClasses.Allows(p.Class))
             {
                 c.Enqueue(new ServerPackets.NewCharacter { Result = 3 });
                 return;

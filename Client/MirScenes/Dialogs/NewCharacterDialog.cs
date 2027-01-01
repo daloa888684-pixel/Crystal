@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirSounds;
@@ -43,8 +43,12 @@ namespace Client.MirScenes.Dialogs
 
         #endregion
 
-        public NewCharacterDialog()
+        private readonly CreationClasses _allowedClasses;
+        internal bool CanCreate => _allowedClasses.Allows(Class) && !string.IsNullOrEmpty(NameTextBox.Text) && Reg.IsMatch(NameTextBox.Text);
+
+        public NewCharacterDialog(CreationClasses allowedClasses = CreationClasses.All)
         {
+            _allowedClasses = allowedClasses & CreationClasses.All;
             SkinPanel = InterfacePanel.Selection;
             Index = 73;
             Library = Libraries.Prguse;
@@ -131,11 +135,7 @@ namespace Client.MirScenes.Dialogs
                 PressedIndex = 2428,
                 Sound = SoundList.ButtonA,
             };
-            WarriorButton.Click += (o, e) =>
-            {
-                Class = MirClass.Warrior;
-                UpdateInterface();
-            };
+            WarriorButton.Click += (o, e) => SelectClass(MirClass.Warrior);
 
 
             WizardButton = new MirButton
@@ -149,11 +149,7 @@ namespace Client.MirScenes.Dialogs
                 PressedIndex = 2431,
                 Sound = SoundList.ButtonA,
             };
-            WizardButton.Click += (o, e) =>
-            {
-                Class = MirClass.Wizard;
-                UpdateInterface();
-            };
+            WizardButton.Click += (o, e) => SelectClass(MirClass.Wizard);
 
 
             TaoistButton = new MirButton
@@ -167,11 +163,7 @@ namespace Client.MirScenes.Dialogs
                 PressedIndex = 2434,
                 Sound = SoundList.ButtonA,
             };
-            TaoistButton.Click += (o, e) =>
-            {
-                Class = MirClass.Taoist;
-                UpdateInterface();
-            };
+            TaoistButton.Click += (o, e) => SelectClass(MirClass.Taoist);
 
             AssassinButton = new MirButton
             {
@@ -183,11 +175,7 @@ namespace Client.MirScenes.Dialogs
                 PressedIndex = 2437,
                 Sound = SoundList.ButtonA,
             };
-            AssassinButton.Click += (o, e) =>
-            {
-                Class = MirClass.Assassin;
-                UpdateInterface();
-            };
+            AssassinButton.Click += (o, e) => SelectClass(MirClass.Assassin);
 
             ArcherButton = new MirButton
             {
@@ -199,11 +187,7 @@ namespace Client.MirScenes.Dialogs
                 PressedIndex = 2440,
                 Sound = SoundList.ButtonA,
             };
-            ArcherButton.Click += (o, e) =>
-            {
-                Class = MirClass.Archer;
-                UpdateInterface();
-            };
+            ArcherButton.Click += (o, e) => SelectClass(MirClass.Archer);
 
 
             MaleButton = new MirButton
@@ -249,13 +233,43 @@ namespace Client.MirScenes.Dialogs
                 Text = WarriorDescription,
             };
             if (LayoutStore.Apply(this, nameof(NewCharacterDialog), "常规", 0) > 0) Location = Center;
+            if (_allowedClasses != CreationClasses.All)
+            {
+                ResetClass();
+                UpdateInterface();
+            }
+        }
+
+        private void SelectClass(MirClass role)
+        {
+            if (!_allowedClasses.Allows(role)) return;
+            Class = role;
+            UpdateInterface();
+        }
+
+        private void ResetClass()
+        {
+            // 默认窗口也被其他入口复用，保留调用方自行设置的可见性。
+            if (_allowedClasses == CreationClasses.All)
+            {
+                Class = MirClass.Warrior;
+                return;
+            }
+            WarriorButton.Visible = _allowedClasses.Allows(MirClass.Warrior);
+            WizardButton.Visible = _allowedClasses.Allows(MirClass.Wizard);
+            TaoistButton.Visible = _allowedClasses.Allows(MirClass.Taoist);
+            AssassinButton.Visible = _allowedClasses.Allows(MirClass.Assassin);
+            ArcherButton.Visible = _allowedClasses.Allows(MirClass.Archer);
+            if (_allowedClasses != CreationClasses.None)
+                Class = Enum.GetValues<MirClass>().First(role => _allowedClasses.Allows(role));
         }
 
         public override void Show()
         {
+            if (_allowedClasses == CreationClasses.None) { Hide(); return; }
             base.Show();
 
-            Class = MirClass.Warrior;
+            ResetClass();
             Gender = MirGender.Male;
             NameTextBox.Text = string.Empty;
 
@@ -287,7 +301,7 @@ namespace Client.MirScenes.Dialogs
             }
             else
             {
-                OKButton.Enabled = true;
+                OKButton.Enabled = CanCreate;
                 NameTextBox.Border = true;
                 NameTextBox.BorderColour = Color.Green;
             }
@@ -297,6 +311,7 @@ namespace Client.MirScenes.Dialogs
 
         private void CreateCharacter()
         {
+            if (!OKButton.Enabled || !CanCreate) return;
             OKButton.Enabled = false;
 
             if (OnCreateCharacter != null)
