@@ -7,6 +7,8 @@ using Server;
 using Server.MirDatabase;
 using Server.MirEnvir;
 
+if (args is ["--括号变量", var bracketSample]) return BracketVariables(bracketSample);
+
 if (args is ["--迎新试开"]) return await NewPlayerTests.Host();
 if (args is ["--地图任务试开"]) return await MapQuestTests.Host();
 if (args is ["--试搬穿戴试开"]) return await ImportedWearTests.Host();
@@ -201,6 +203,69 @@ void Encodings()
     Check("名单里的长串不算加密", Read(Encoding.ASCII.GetBytes(cipher), false).State == FileState.Normal);
     Check("正常中文对话不算加密", Read(Samples.Gbk.GetBytes("[@main]\r\n" + string.Concat(Enumerable.Repeat("镖师说：螭龙、饕餮、魑魅魍魉都在此处。\\\r\n", 30)))).State == FileState.Normal);
 }
+
+
+static int BracketVariables(string sample)
+{
+    string source = Samples.Create(sample);
+    string env = Path.Combine(source, "Mir200", "Envir");
+    string defines = Directory.CreateDirectory(Path.Combine(env, "Defines")).FullName;
+    File.WriteAllText(Path.Combine(defines, "Vars.ini"),
+        "#DEFINE $(本轮次数) U7\n#DEFINE $(合计次数) G8\n#DEFINE $(冲突) U9\n", Samples.Utf8);
+    void Script(string name, string contents) =>
+        File.WriteAllText(Path.Combine(env, "Market_Def", name + "-3.txt"), contents, Samples.Utf8);
+
+    Script("运算", """
+        #DEFINE $(当前次数) U6
+        [@main]
+        #ACT
+        MOV $(当前次数) <$STR(U5)>
+        INC $(本轮次数) 2
+        DEC $(合计次数) 1
+        MOV U1 $(本轮次数)
+        INC U2 $(合计次数)
+        DEC U3 $(U7)
+        """);
+    Script("失效", """
+        #DEFINE $(冲突) U10
+        #DEFINE $(动态) <$STR(U1)>
+        [@main]
+        #ACT
+        TAKE 金币 7
+        DEC $(冲突) 1
+        GIVE 金币 1
+        [@缺声明]
+        #ACT
+        MOV U1 $(未声明)
+        [@动态]
+        #ACT
+        INC U2 $(动态)
+        """);
+
+    var result = Scanner.Scan(source);
+    string script = result.Output["Envir/NPCs/运算-3.txt"];
+    var lines = script.Split('\n').Select(l => l.Trim()).ToHashSet();
+    foreach (string expected in new[] {
+        "MOV U6 <$STR(U5)>", "INC U7 2", "DEC G8 1",
+        "MOV U1 <$STR(U7)>", "INC U2 <$STR(G8)>", "DEC U3 <$STR(U7)>"
+    })
+        if (!lines.Contains(expected))
+            throw new InvalidOperationException($"变量展开后缺少：{expected}");
+
+    string invalid = result.Output["Envir/NPCs/失效-3.txt"];
+    if (!invalid.Contains("整页停用") || invalid.Split('\n').Any(l => l.TrimStart().StartsWith("TAKEGOLD") ||
+            l.TrimStart().StartsWith("GIVEGOLD")))
+        throw new InvalidOperationException("冲突声明所在页必须在扣费前整体停用");
+
+    foreach (int line in new[] { 6, 10, 13 })
+        if (!result.Findings.Any(f => f.File.EndsWith("失效-3.txt") && f.Line == line &&
+                f.Outcome == Outcome.No && f.Note.Contains("变量名")))
+            throw new InvalidOperationException($"无效变量需要报告原文件和第 {line} 行");
+
+    Console.WriteLine("6 项括号变量运算、3 项失效诊断、1 项扣发页停用通过");
+    return 0;
+}
+
 
 // ---------- 改写规则，每条都由引擎判过 ----------
 void NamedReferences()

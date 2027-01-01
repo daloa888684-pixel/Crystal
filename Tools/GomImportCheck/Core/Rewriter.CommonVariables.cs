@@ -10,6 +10,29 @@ public sealed partial class Rewriter
     private static readonly Regex DashedToken = new(@"<\$C?STR\(\s*([NS]\$[^()\s<>]*-[^()\s<>]*)\s*\)>", VarOptions);
     private static readonly Regex ReservedName = new(@"GOM_[NS]_[\p{L}\p{N}_]+", VarOptions);
     private readonly HashSet<string> _reserved = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Regex BracketAlias = new(@"^\$\([\p{L}\p{N}_]+\)$", VarOptions);
+    private readonly Dictionary<string, string?> _bracketAliases = new(StringComparer.OrdinalIgnoreCase);
+
+    // 同名定义指向两处时保留歧义，防止从别的脚本选到错误的变量。
+    internal bool DefineBracketAlias(string token, string value)
+    {
+        if (!BracketAlias.IsMatch(token)) return false;
+        if (!_bracketAliases.TryAdd(token, value) &&
+            !string.Equals(_bracketAliases[token], value, StringComparison.OrdinalIgnoreCase))
+            _bracketAliases[token] = null;
+        return true;
+    }
+
+    private string? BracketVariable(string token, bool number)
+    {
+        if (_bracketAliases.TryGetValue(token, out string? target))
+            return target is { Length: >= 2 } && char.ToUpperInvariant(target[0]) is 'U' or 'G'
+                ? VariableName(target, number)
+                : null;
+        return VariableName(token[2..^1], number);
+    }
+
+    private static bool IsBracketVariable(string token) => token.StartsWith("$(") && token.EndsWith(')');
 
     // 同一变量可以先读后写，或在另一份文件中出现。先检查命名空间，不能把已有的两个名字合并。
     internal void ReserveNames(IEnumerable<string> lines)
@@ -57,16 +80,28 @@ public sealed partial class Rewriter
 
         string[] parts = Spaces.Split(line);
         if (parts.Length < 2) return null;
+        bool arithmetic = command is "MOV" or "INC" or "DEC";
+        bool number = command is "INC" or "DEC";
         if (command != "GAMEGOLD")
         {
             string target = parts[1];
-            bool wrapped = target.StartsWith("$(") && target.EndsWith(')');
+            bool wrapped = IsBracketVariable(target);
             if (wrapped || target.Length > 2 && target[1] == '$' && target.Contains('-'))
             {
-                if (VariableName(wrapped ? target[2..^1] : target, command is "INC" or "DEC") is not { } name)
-                    return UnclearVariable;
+                string? name = wrapped && arithmetic
+                    ? BracketVariable(target, number)
+                    : VariableName(wrapped ? target[2..^1] : target, number);
+                if (name == null) return UnclearVariable;
+                parts[1] = name;
                 line = parts[0] + " " + name + line[(parts[0].Length + 1 + target.Length)..];
             }
+        }
+        if (arithmetic && parts.Length >= 3 && IsBracketVariable(parts[2]))
+        {
+            if (BracketVariable(parts[2], number) is not { } operand) return UnclearVariable;
+            int at = parts[0].Length + parts[1].Length + 2;
+            line = line[..at] + $"<$STR({operand})>" + line[(at + parts[2].Length)..];
+            return null;
         }
         if (parts.Length < 3 || !(command == "SETSTRINGBLANK" || command == "GAMEGOLD" && parts[1] == "+"))
             return null;

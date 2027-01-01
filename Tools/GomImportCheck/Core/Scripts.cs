@@ -144,8 +144,14 @@ public sealed partial class ScriptConverter
     private void ReadConstants(IEnumerable<string> lines)
     {
         foreach (string line in lines)
-            if (Regex.Match(line.Trim(), @"^#\s*define\s+(\$\S+)\s+(.*)$", RegexOptions.IgnoreCase) is { Success: true } m)
-                _constants[m.Groups[1].Value] = TextFile.StripComment(m.Groups[2].Value);
+        {
+            var match = Regex.Match(line.Trim(), @"^#\s*define\s+(\$\S+)(?:\s+(.*))?$", RegexOptions.IgnoreCase);
+            if (!match.Success) continue;
+            string token = match.Groups[1].Value;
+            string value = TextFile.StripComment(match.Groups[2].Value);
+            if (!_rewriter.DefineBracketAlias(token, value) && match.Groups[2].Success)
+                _constants[token] = value;
+        }
     }
 
     private void AddList(string name, TextFile file)
