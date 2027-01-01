@@ -17,7 +17,7 @@ namespace Server.MirEnvir;
 public static class ScriptPanels
 {
     private const string Section = "ScriptPanels", LibrarySection = "图库";
-    private const int Depth = 4;
+    private const int Depth = 4, SpentTime = 60000;
     internal const int MostPanels = 50;
     internal static string IniPath => Path.Combine(Settings.ConfigPath, "ScriptPanels.ini");
 
@@ -40,14 +40,14 @@ public static class ScriptPanels
         internal string Page;          //REFRESHDLG 不写页时重跑哪一页
         internal int Script;           //现在这些字来自哪个脚本，链接也在那里找
         internal List<string> Links = new();
-        internal readonly HashSet<string> Spent = new(); //给过东西的链接，换了内容才能再点
-        internal int Version;                            //换过几次内容
+        internal readonly Dictionary<string, long> Spent = new(); //给过东西的链接，到什么时候才能再点。换了内容就清掉
     }
 
     private sealed class Session
     {
         internal readonly Dictionary<string, Panel> Open = new(StringComparer.OrdinalIgnoreCase);
         internal long NextClick;
+        internal int Changes; //这个玩家的面板一共换过几次内容
     }
 
     private static readonly ConditionalWeakTable<PlayerObject, Session> Sessions = new();
@@ -234,7 +234,7 @@ public static class ScriptPanels
             panel.Frame = frame;
         }
         panel.Page = page;
-        if (frame != null) Changed(panel); // 重新开过，按钮都算新的
+        if (frame != null) Changed(player, panel); // 重新开过，按钮都算新的
         Run(player, name, panel.Frame.Instance, panel, Envir.Main.DefaultNPC, page, nested: true);
         // 出错了没跑完的新面板不占名额
         if (isNew && panel.Sent == null && open.GetValueOrDefault(name) == panel) open.Remove(name);
@@ -305,7 +305,7 @@ public static class ScriptPanels
         var around = outer.Player == player ? outer.Panel : null;
         var target = new Target(name, instance, around, clicked ?? earlier?.Clicked ?? around?.Clicked, earlier != null || around?.Later == true);
         if (panel == null) target.Left = [.. earlier?.Left ?? []];
-        int version = panel?.Version ?? 0;
+        int changes = panel == null ? 0 : Sessions.GetOrCreateValue(player).Changes;
         var before = nested || panel == null || target.Clicked == null ? null : new Purse(player);
         running = (player, target, outer.Depth + 1);
         bool worked = false;
@@ -331,8 +331,8 @@ public static class ScriptPanels
         }
         finally { running = outer; }
 
-        // 点了就给东西、面板又没换内容：这个按钮算用过了，不然连着点就连着给
-        if (before != null && panel.Version == version && before.OnlyGained(player)) panel.Spent.Add(target.Clicked);
+        // 点了就给东西，哪个面板都没换内容：这个按钮先算用过了，不然连着点就连着给。一直挂着的图标不会重开，所以过一分钟放开
+        if (before != null && Sessions.GetOrCreateValue(player).Changes == changes && before.OnlyGained(player)) panel.Spent[target.Clicked] = Envir.Main.Time + SpentTime;
 
         // 页里自己把它关了，或者关了又重开，就不归这一次管了
         if (worked && Current() != null) Send(player, panel);
@@ -370,7 +370,7 @@ public static class ScriptPanels
             if (speech is not { Count: > 0 } || Current() == null) return true;
             var lines = Clean(speech, name);
             // 点的当下换的，和普通对话翻到新一页一样。自己定时刷新的，只有数字变了不算换
-            if (target.Clicked != null && !target.Later || Words(lines) != Words(panel.Frame.Lines)) Changed(panel);
+            if (target.Clicked != null && !target.Later || Words(lines) != Words(panel.Frame.Lines)) Changed(player, panel);
             panel.Frame.Lines = lines;
             panel.Links = links;
             panel.Script = home.ScriptID;
@@ -378,9 +378,9 @@ public static class ScriptPanels
         }
     }
 
-    private static void Changed(Panel panel)
+    private static void Changed(PlayerObject player, Panel panel)
     {
-        panel.Version++;
+        Sessions.GetOrCreateValue(player).Changes++;
         panel.Spent.Clear();
     }
 
@@ -500,9 +500,9 @@ public static class ScriptPanels
         session.NextClick = now + clickMs;
 
         if (!Envir.Main.Scripts.TryGetValue(panel.Script, out var script)) return;
-        if (panel.Spent.Contains(link.ToUpperInvariant()))
+        if (panel.Spent.TryGetValue(link.ToUpperInvariant(), out long until) && now < until)
         {
-            player.ReceiveChat("刚才已经给过了", ChatType.System);
+            player.ReceiveChat("刚才已经给过了，过一会儿再点", ChatType.System);
             return;
         }
         ScriptTriggers.ForgetLinks(player); //每次点击，关联物品从头算，和点 NPC 对话一样

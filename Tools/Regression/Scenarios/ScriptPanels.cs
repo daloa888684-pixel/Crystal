@@ -510,7 +510,7 @@ internal static partial class Scenarios
         [@甲]
         #SAY
         甲首页
-        <1/@白领> <2/@买> <3/@跳领> <4/@晚领> <5/@开填> <6/@开二页>
+        <1/@白领> <2/@买> <3/@跳领> <4/@晚领> <5/@开填> <6/@开二页> <7/@开了就给>
 
         [@白领]
         #ACT
@@ -536,6 +536,16 @@ internal static partial class Scenarios
         [@二页]
         #SAY
         二页
+
+        [@开了就给]
+        #ACT
+        ADDDLG 签到 0 -1 0 10:20 0:0 0 @签到
+
+        [@签到]
+        #ACT
+        GIVEGOLD 1
+        #SAY
+        签到好了
 
         [@开填]
         #ACT
@@ -625,6 +635,11 @@ internal static partial class Scenarios
         Check.That(await Count("买了") == 3, "再买一个的按钮点不动了");
         await Clicks("@开二页", 1);
         await bot.Expect<S.ScriptPanel>(token, p => p.Name == "二页");
+
+        // 图标点开一个面板，那一页顺手给了东西：图标下回还要点得开
+        await Gold();
+        await Clicks("@开了就给", 2);
+        Check.That(await Gold() == 2, "点开面板时给过东西，图标就点不开了");
 
         await Clicks("@开填", 1);
         var ask = await bot.Expect<S.NPCRequestInput>(token);
