@@ -671,7 +671,7 @@ namespace Server.MirEnvir
             sb.AppendLine("; Name=按钮名（必填，不能有空格，不能重名；脚本命令靠它认按钮）");
             sb.AppendLine("; Text=按钮上的字（文字按钮不写就显示 Name；图片按钮可以不写）");
             sb.AppendLine("; Hint=鼠标停在按钮上显示的提示");
-            sb.AppendLine("; Library=图库名（Prguse、Prguse2、Prguse3、UI_32bit、BuffIcon、Items、MagIcon、MagIcon2、Title、Help）");
+            sb.AppendLine("; Library=图库名（Prguse、Prguse2、Prguse3、UI_32bit、BuffIcon、Items、MagIcon、MagIcon2、Title、Help）。客户端选了别的版本的整套界面时，也能写那一套里的图库名，比如 NewopUI");
             sb.AppendLine("; Image=图片编号（不写或 -1 = 文字按钮）  HoverImage=鼠标停上去换的图  PressImage=按下去换的图");
             sb.AppendLine("; Width / Height=这个按钮的大小（不写用上面的默认大小或图片大小）");
             sb.AppendLine("; X / Y=这个按钮单独放在屏幕哪个坐标，不参加自动排列。负数 = 从屏幕右边/下边往回数，比如 X=-60 Y=200");

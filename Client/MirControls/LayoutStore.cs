@@ -195,6 +195,11 @@ namespace Client.MirControls
                     applied++;
                     continue;
                 }
+                if (target.LastIndexOf('.') is > 0 and var dot)
+                {
+                    applied += Parts(section, target[..dot], target[(dot + 1)..]);
+                    continue;
+                }
                 if (panel && PanelLayouts.LockedReason(name, target) is { } reason)
                 {
                     // 程序自己画的东西不能挪，但可以整个不显示，另外加图和血条顶替
@@ -317,6 +322,57 @@ namespace Client.MirControls
                 Missing(library, section.Images) is { } index ? Skip(problem, section.ImageLine, $"「{section.Library}」里没有 {index} 号图，跳过这一段") :
                 section.Images[0] < 0 ? Skip(problem, section.ImageLine, "加的部件第一张图不能是 -1，跳过这一段") : library, Problem);
             return applied;
+
+            // 一行里面的图标和字、角色卡上的名字等级：「组[*].部件」每行一样摆，「组[0].部件」只动这一行。位置从这一行的左上角算
+            int Parts(LayoutSection section, string group, string part)
+            {
+                string title = $"{group}.{part}";
+                bool every = group.EndsWith("[*]", StringComparison.Ordinal);
+                if (panel && PanelLayouts.LockedReason(name, every ? group[..^3] + "[0]" : group) is { } locked)
+                {
+                    Problem(section.Line, $"「{title}」{locked}，跳过这一段");
+                    return 0;
+                }
+                if (section.GridOrigin.HasValue) Problem(section.LocationLine, $"「{title}」只有一个，要写 位置，起点、每行、间距 不算");
+                controls ??= Named(window);
+                int count = 0;
+                MirControl lacking = null;
+                for (int i = 0; controls.TryGetValue(every ? $"{group[..^3]}[{i}]" : group, out var row); i++)
+                {
+                    if (row is MirGoodsCell goods && part == MirGoodsCell.IconPart)
+                    {
+                        var changes = Changes.GetOrCreateValue(window);
+                        var (place, hidden) = (goods.IconLocation, goods.IconHidden);
+                        changes.Add(() => (goods.IconLocation, goods.IconHidden) = (place, hidden));
+                        goods.IconLocation = section.Location ?? place;
+                        goods.IconHidden = section.Look.Hidden;
+                        goods.Redraw();
+                        if (section.Images != null) Problem(section.ImageLine, "物品图由程序画，只能挪和藏，这一项跳过");
+                    }
+                    else if (RowPart(row, part) is { } child)
+                    {
+                        // 技能图标和盖在上面的冷却是一对，一起挪
+                        if (row is MirScenes.Dialogs.MagicButton magic && child == magic.SkillButton) Set(magic.CoolDown, new LayoutSection(), section.Location, false, Problem);
+                        Set(child, section, section.Location, child is not MirButton && part != nameof(MirScenes.Dialogs.MagicButton.CoolDown), Problem);
+                    }
+                    else
+                    {
+                        // 一组里有的行可能没有这个部件，别的行照摆
+                        lacking ??= row;
+                        if (every) continue;
+                        break;
+                    }
+                    count++;
+                    if (!every) break;
+                }
+                if (count == 0 && lacking == null) Problem(section.Line, $"窗口里没有「{group}」，跳过这一段");
+                else if (count == 0)
+                {
+                    string[] known = [.. RowParts(lacking).Select(p => p.Name), .. lacking is MirGoodsCell ? new[] { MirGoodsCell.IconPart } : []];
+                    Problem(section.Line, $"「{group}」里没有「{part}」，" + (known.Length == 0 ? "它里面没有能单独摆的" : "能写的有 " + string.Join("、", known)) + "，跳过这一段");
+                }
+                return count;
+            }
 
             static MLibrary Skip(Action<int, string> problem, int line, string text)
             {
@@ -558,6 +614,14 @@ namespace Client.MirControls
             };
             return _libraries.GetValueOrDefault(name);
         }
+
+        /// <summary>一行（一个格子、一张角色卡）里面有名字的部件。</summary>
+        internal static IEnumerable<(string Name, MirControl Control)> RowParts(MirControl row) =>
+            (row is MirItemCell) ? [] : row.GetType().GetFields(Fields)
+                .Where(field => field.Name[0] is not ('_' or '<') && field.GetValue(row) is MirControl { IsDisposed: false } child && child.Parent == row)
+                .Select(field => (field.Name, (MirControl)field.GetValue(row)));
+
+        private static MirControl RowPart(MirControl row, string part) => RowParts(row).FirstOrDefault(p => p.Name == part).Control;
 
         /// <summary>窗口里有名字的控件：字段名对应控件，数组写成 Grid[0]。只收真在这个窗口里面的。</summary>
         private static Dictionary<string, MirControl> Named(MirControl window)

@@ -15,6 +15,13 @@ namespace Client.MirControls
         public bool MultipleAvailable = false;
         public MirImageControl NewIcon;
 
+        /// <summary>布局文件里物品图的名字。图画在 40×32 的框正中，位置是这个框的左上角。</summary>
+        internal const string IconPart = "物品图";
+        internal Point IconLocation { get => _iconLocation; set { _iconLocation = value; BorderRectangle = Rectangle.Empty; } }
+        internal bool IconHidden { get => _iconHidden; set { _iconHidden = value; BorderRectangle = Rectangle.Empty; } }
+        private Point _iconLocation;
+        private bool _iconHidden;
+
         public MirGoodsCell()
         {
             Size = new Size(205, 32);
@@ -93,6 +100,9 @@ namespace Client.MirControls
             {
                 if (Size == Size.Empty) return null;
 
+                // 物品图挪走了，选中框中间那条竖线就不画在原处
+                if (IconLocation != Point.Empty || IconHidden) return base.BorderInfo;
+
                 if (BorderRectangle != DisplayRectangle)
                 {
                     _borderInfo = new[]
@@ -137,8 +147,14 @@ namespace Client.MirControls
         {
             if (Item == null || Item.Info == null) return;
 
+            if (IconHidden)
+            {
+                CountLabel.Draw();
+                return;
+            }
+
             Size size = Libraries.Items.GetTrueSize(Item.Image);
-            Point offSet = new Point((40 - size.Width)/2, (32 - size.Height)/2);
+            Point offSet = new Point((40 - size.Width)/2 + IconLocation.X, (32 - size.Height)/2 + IconLocation.Y);
             Libraries.Items.Draw(Item.Image, offSet.X + DisplayLocation.X, offSet.Y + DisplayLocation.Y);
 
             CountLabel.Draw();

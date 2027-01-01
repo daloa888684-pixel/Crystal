@@ -107,6 +107,10 @@ namespace Client.MirScenes.Dialogs
         {
             Entry entry = new Entry { Info = info };
             MLibrary library = info.Index >= 0 ? FindLibrary(info.Library) : null;
+            //选了别的版本的整套界面：那套里有这个图库、这张图就用它，图上自带边框，不再另画（claude/gom-ui-parity）
+            MLibrary skin = info.Index >= 0 ? InterfaceImages.Current?.Pictures?.Find((info.Library ?? string.Empty).Trim()) : null;
+            if (skin != null && skin.GetSize(info.Index).IsEmpty) skin = null;
+            library = skin ?? library;
             Color textColour = Color.FromArgb(info.TextColour);
 
             if (library != null)
@@ -118,7 +122,7 @@ namespace Client.MirScenes.Dialogs
                     Index = info.Index,
                     HoverIndex = info.HoverIndex,
                     PressedIndex = info.PressIndex,
-                    Border = true,
+                    Border = skin == null,
                     BorderColour = ButtonBorder,
                     Sound = SoundList.ButtonA,
                     Hint = info.Hint,

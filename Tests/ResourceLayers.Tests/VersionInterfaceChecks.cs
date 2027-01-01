@@ -236,6 +236,45 @@ internal static class VersionInterfaceChecks
             Check(talk.MaximumLines == 3 && talk.Controls.OfType<LayoutAnimation>().Count() == 1, "回到普通页又照文件");
         }
 
+        // 一行里面的图标、名字、价格单独摆；写错的说出能写哪些
+        Put("NPCGoodsDialog", "[所有状态/Cells[*].NameLabel]\n位置=60,3\n颜色=#00FF00\n[所有状态/Cells[*].PriceLabel]\n位置=150,8\n[所有状态/Cells[2].PriceLabel]\n显示=否\n" +
+            "[所有状态/Cells[*].物品图]\n位置=5,2\n[所有状态/Cells[*].名字]\n位置=1,1\n");
+        using (var shop = scene.NPCGoodsDialog = new NPCGoodsDialog(PanelType.Buy))
+        {
+            void Same(string title) => Check(shop.Cells.All(c => c.NameLabel.Location == new Point(60, 3) && c.NameLabel.ForeColour.ToArgb() == Color.Lime.ToArgb() &&
+                c.PriceLabel.Location == new Point(150, 8) && c.IconLocation == new Point(5, 2)) && shop.Cells[1].PriceLabel.Visible == shop.Cells[1].Visible && !shop.Cells[2].PriceLabel.Visible, title);
+            LayoutStore.Restore(shop);
+            LayoutStore.Apply(shop, "NPCGoodsDialog", "主店", 0);
+            Same("货物行里的名字、价格、物品图单独摆");
+            Check(File.ReadAllText("Error.txt").Contains("能写的有 NameLabel、PriceLabel、CountLabel、NewIcon、物品图"), "写错名字时列出能写的");
+            Put("NPCGoodsDialog", "[所有状态/Cells[*].物品图]\n显示=否\n");
+            LayoutStore.Reapply(shop);
+            Check(shop.Cells.All(c => c.IconHidden && c.IconLocation == Point.Empty && c.NameLabel.Location == new Point(44, 0) && c.PriceLabel.Location == new Point(44, 14)), "去掉就回到自带的位置");
+        }
+        Put("CharacterDialog", "[技能/Magics[*].SkillButton]\n位置=3,1\n[技能/Magics[*].LevelImage]\n显示=否\n[技能/Magics[*].NameLabel]\n位置=44,2\n[装备/Grid[0].NameLabel]\n位置=1,1\n");
+        using (var me = new CharacterDialog(MirGridType.Equipment, GameScene.User))
+        {
+            LayoutStore.Restore(me);
+            me.AutoSize = false;
+            me.Size = new Size(264, 380);
+            LayoutStore.Apply(me, "CharacterDialog", "技能", 0);
+            Check(me.Magics.All(m => m.SkillButton.Location == new Point(3, 1) && m.CoolDown.Location == new Point(3, 1) && m.LevelImage.LayoutHidden && m.NameLabel.Location == new Point(44, 2)), "技能图标和冷却一起挪，等级图能藏");
+            LayoutStore.Restore(me);
+            Check(me.Magics.All(m => m.SkillButton.Location == new Point(36, 0) && m.CoolDown.Location == new Point(36, 0) && !m.LevelImage.LayoutHidden), "技能行还原");
+        }
+
+        // 常驻按钮：套装里有这张图就用套装的，不另画框；没有就照旧
+        using (var bar = new MainButtonBar())
+        {
+            bar.Receive(new ServerPackets.MainButtonList { Enabled = true, Buttons =
+            [
+                new MainButtonInfo { Name = "活动", Library = "ui_n", Index = 7, HoverIndex = -1, PressIndex = -1 },
+                new MainButtonInfo { Name = "签到", Library = "没有的库", Index = 7, Text = "签到" }
+            ] });
+            var shown = bar.Controls.ToArray();
+            Check(shown[0] is MirButton { Border: false } own && own.Library == InterfaceImages.Current.Pictures.Find("ui_n") && own.Size == own.Library.GetSize(7) && shown[1] is MirLabel { Border: true }, "常驻按钮用搬来的图");
+        }
+
         // 确认框：换底图、挪按钮、重新居中，没有的按钮不报错
         Put("MirMessageBox", "[所有状态/窗口]\n图=ui_n,336\n[是否/YesButton]\n位置=40,280\n[所有状态/CancelButton]\n位置=1,1\n[所有状态/Label]\n颜色=#FF0000\n");
         long logged = new FileInfo("Error.txt").Length;
