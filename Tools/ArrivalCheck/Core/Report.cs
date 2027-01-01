@@ -49,7 +49,7 @@ public static class Report
 
         string Cell(object value)
         {
-            if (value is int or long) return value.ToString()!;
+            if (value is int or long || value is string digits && int.TryParse(digits, out _)) return value.ToString()!;
             string cell = value is Entry file ? a.Secrets.Hide(file.Path) : a.Secrets.Cover(value.ToString() ?? "");
             // 等号开头的，Excel 会当公式跑；负数照写
             if (cell.Length > 0 && cell[0] is '=' or '+' or '@' or '-' && !double.TryParse(cell, out _)) cell = "'" + cell;
@@ -57,7 +57,7 @@ public static class Report
         }
     }
 
-    public static string Word(Secret state) => state switch { Secret.Has => "有", Secret.MayBeEmpty => "没写，说明书说它可以没有密码", Secret.Empty => "没有（写了名字，没写密码）", _ => "没有" };
+    public static string Word(Secret state) => state switch { Secret.Has => "有", Secret.NoneNeeded => "写明没设密码", Secret.MayBeEmpty => "没写，说明书说它可以没有密码", Secret.Empty => "没有（写了名字，没写密码）", _ => "没有" };
 
     public static string Bytes(long n) => n < 0 ? "" : n >= 1L << 30 ? $"{n / (double)(1L << 30):0.0} GB" : n >= 1 << 20 ? $"{n / (double)(1 << 20):0.#} MB" : $"{Math.Max(1, n / 1024):N0} KB";
 
@@ -75,7 +75,7 @@ public static class Report
 
         h.Append("<div class=tiles>");
         Tile(a.Engine.Title, "凭什么认的，看第一段");
-        if (a.Tenths >= 0) Tile($"大约 {a.Tenths} 成", "脚本能搬过来的。按命令认不认得算，不是玩起来一样");
+        if (a.Tenths >= 0) Tile($"大约 {a.Tenths} 成", "脚本能搬过来的。按命令认不认得算，不是玩起来一样" + (a.Server.Encrypted.Count > 0 ? "。加密的没算进去" : ""));
         else if (!a.InterfaceOnly) Tile("算不出", a.Server.Found ? "脚本没读成" : "没有服务端");
         int paks = a.Launcher.Paks.Count, opened = a.Launcher.Paks.Count(p => p.State == Secret.Has);
         Tile(paks == 0 ? "没有 PAK" : $"{opened} / {paks}", paks == 0 ? "不用密码" : "个 PAK 有对应的密码");
@@ -95,7 +95,7 @@ public static class Report
         else
         {
             h.Append("<table><tr><th>指向<th>看到了什么<th>这条规矩从哪来</tr>");
-            foreach (var clue in a.Engine.Clues.OrderByDescending(c => c.Points)) h.Append($"<tr><td>{E(clue.Engine)}<td>{E(clue.What)}<td class=mute>{E(clue.From)}</tr>");
+            foreach (var clue in a.Engine.Clues.OrderByDescending(c => c.Points)) h.Append($"<tr><td>{clue.Engine}<td>{N(clue.What)}<td class=mute>{E(clue.From)}</tr>");
             h.Append("</table>");
         }
 
@@ -105,7 +105,7 @@ public static class Report
         else
         {
             h.Append($"<p class=mute>看的是 <code>{N(a.Server.Envir)}</code></p><table>");
-            foreach (var line in a.Server.Lines) h.Append($"<tr><td class=s>{Mark(line.State)}<td class=w>{E(line.What)}<td>{E(line.Text)}</tr>");
+            foreach (var line in a.Server.Lines) h.Append($"<tr><td class=s>{(line.Useless ? "<b class=no>用不了</b>" : Mark(line.State))}<td class=w>{E(line.What)}<td>{E(line.Text)}</tr>");
             h.Append("</table>");
             if (a.Server.ScanProblem.Length > 0) h.Append($"<p class=no>脚本没检查成：{E(a.Server.ScanProblem)}</p>");
             if (a.Server.Scan is { } scan) Scripts(scan);
@@ -130,7 +130,7 @@ public static class Report
                 foreach (var p in ui.OrderBy(p => p.File.Name, StringComparer.OrdinalIgnoreCase).Take(80))
                 {
                     var secret = p.Format == "PAK" ? a.Launcher.Paks.Find(s => s.Name.Equals(p.File.Name, StringComparison.OrdinalIgnoreCase)) : null;
-                    h.Append($"<tr><td title=\"{N(p.File.Path)}\">{N(p.File.Name)}{(p.Trouble.Length > 0 ? $"<br><span class=no>{E(p.Trouble)}</span>" : "")}<td>{p.Format}<td class=n>{Bytes(p.File.Size)}<td>{Patches.Name(p.Use)}<td>{(secret == null ? "不用" : secret.State == Secret.Has ? "<b class=ok>有</b>" : secret.State == Secret.MayBeEmpty ? "可能没设" : "<b class=no>没有</b>")}</tr>");
+                    h.Append($"<tr><td title=\"{N(p.File.Path)}\">{N(p.File.Name)}{(p.Trouble.Length > 0 ? $"<br><span class=no>{E(p.Trouble)}</span>" : "")}<td>{p.Format}<td class=n>{Bytes(p.File.Size)}<td>{Patches.Name(p.Use)}<td>{(secret == null ? "不用" : secret.State == Secret.Has ? "<b class=ok>有</b>" : secret.State == Secret.NoneNeeded ? "没设" : secret.State == Secret.MayBeEmpty ? "可能没设" : "<b class=no>没有</b>")}</tr>");
                 }
                 h.Append(ui.Count > 80 ? $"</table><p class=mute>一共 {ui.Count} 个，其余在“明细\\补丁清单.csv”。</p>" : "</table>");
             }
@@ -162,7 +162,7 @@ public static class Report
             if (paks > 0)
             {
                 h.Append($"<h3>每个 PAK 有没有密码</h3><p class=mute>只写有没有，密码没有抄出来，要用的时候打开上面那个文件看。</p><details{(a.Launcher.Locked.Any() ? " open" : "")}><summary>{paks} 个 PAK，{opened} 个有密码</summary><table><tr><th>PAK<th>密码<th>用途</tr>");
-                foreach (var p in a.Launcher.Paks.Take(300)) h.Append($"<tr><td>{N(p.Name)}{(p.Copies > 1 ? $"（{p.Copies} 份）" : "")}<td class={(p.State == Secret.Has ? "ok" : p.State == Secret.MayBeEmpty ? "look" : "no")}>{Word(p.State)}<td>{Patches.Name(p.Use)}</tr>");
+                foreach (var p in a.Launcher.Paks.Take(300)) h.Append($"<tr><td>{N(p.Name)}{(p.Copies > 1 ? $"（{p.Copies} 份）" : "")}<td class={(p.State == Secret.Has ? "ok" : p.State is Secret.MayBeEmpty or Secret.NoneNeeded ? "look" : "no")}>{Word(p.State)}<td>{Patches.Name(p.Use)}</tr>");
                 h.Append("</table></details>");
             }
         }
@@ -170,7 +170,8 @@ public static class Report
         // ---- 卖家 ----
         h.Append("<h2>五、还缺什么，找卖家要什么</h2>");
         string message = a.Message();
-        if (message.Length == 0) h.Append("<p><b class=ok>没有要问的。</b></p>");
+        if (!good && message.Length == 0) h.Append("<p>先照最上面说的做，再清点一遍。现在看到的不全，问卖家会问错。</p>");
+        else if (message.Length == 0) h.Append("<p><b class=ok>没有要问的。</b></p>");
         else h.Append($"<p>复制下面这段，直接发给卖家。</p><div class=say><pre id=say>{E(message)}</pre><button onclick=\"copySay()\">复制</button></div>");
 
         h.Append("<footer class=mute><p>怎么看的：全程只读，没改、没挪、没运行这个版本里的任何东西。PAK 和 JPK 没有打开，只看了名字和大小。加密的脚本没去解。</p><p>管不到的：图好不好看、玩起来对不对、程序里有没有木马。里面的程序要开，只在断网的虚拟机里开。</p></footer>");
@@ -198,7 +199,7 @@ public static class Report
             else h.Append("<p><b class=ok>脚本都是明文，没有加密的。</b></p>");
             var absent = scan.Missing.GroupBy(m => m.Kind).Select(g => $"{g.Key} {g.Select(m => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()} 个").ToList();
             if (absent.Count > 0) h.Append($"<p>脚本和表里点了名、版本里却没有的：{E(string.Join("、", absent))}。原来就有的小毛病，不用找卖家，搬的时候“GOM 版本导入检查”会一条条列出来。</p>");
-            foreach (string warning in scan.Warnings.Take(4)) h.Append($"<p class=mute>{E(warning)}</p>");
+            foreach (string warning in scan.Warnings.Take(4)) h.Append($"<p class=mute>{N(warning)}</p>");
         }
     }
 

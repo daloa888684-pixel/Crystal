@@ -23,10 +23,10 @@ public static class PrepaySheet
         new("服务端", "两个主脚本", @"Market_Def\QFunction-0.txt 和 MapQuest_def\QManage.txt", "QFunction-0.txt 和 QManage.txt 在不在", a => a.Server.Has("QFunction") && a.Server.Has("QManage") ? "两个都在" : ""),
         new("服务端", "脚本没加密", "用记事本打开 QFunction-0.txt，看得到中文和 [@…]，不是乱码", "用记事本打开 QFunction-0.txt 和随便一个 NPC 脚本的截图，确认脚本没有加密", _ => ""),
         new("服务端", "数据库", @"Mud2\DB 里的 StdItems、Monster、Magic 三个文件，或者一个 GEEM2.DB、ApexM2.DB，996 的是 Envir\Data\cfg_*.xls", "数据库文件的截图（物品、怪物、技能三张表），有没有密码", a => a.Server is { Items: true, Monsters: true, Magics: true } ? a.Server.Databases[0].File : ""),
-        new("服务端", "地图", @"Mir200\Map 里有几百个 .map", "Mir200 里 Map 文件夹的截图，看一下有多少个地图", a => a.Server.MapCount > 20 || Name(a.All, @"(^|/)Map$").Length > 0 ? a.Server.MapCount > 20 ? $"{a.Server.MapCount} 个" : Name(a.All, @"(^|/)Map$") : ""),
+        new("服务端", "地图", @"Mir200\Map 里有几百个 .map", "Mir200 里 Map 文件夹的截图，看一下有多少个地图", a => a.Server.ServerMaps > 20 ? $"{a.Server.ServerMaps} 个" : a.Server.ServerMaps == 0 ? Name(a.All, @"(^|/)Mir200/Map$") : ""),
         new("服务端", "引擎程序", "M2Server.exe，旁边看得出是哪个引擎", "用的是什么引擎、哪个日期的版本（老 GOM、新 GOM、GEE、凌风、ET 还是别的）", a => a.Engine.Sure == Sureness.Unknown ? "" : a.Engine.Title),
 
-        new("补丁", "完整补丁，不是微端", @"一个补丁文件夹，里面有 Data、Map、Graphics，几百 MB 到几个 GB", "完整的客户端补丁有多大，是不是全部在包里，不是只给微端", a => a.Patches.All.Count >= 5 ? $"{a.Patches.All.Count} 个图库" : ""),
+        new("补丁", "完整补丁，不是微端", @"一个补丁文件夹，里面有 Data、Map、Graphics，几百 MB 到几个 GB", "完整的客户端补丁有多大，是不是全部在包里，不是只给微端", a => a.Patches.OnlyStock() ? "" : a.Patches.All.Sum(p => Math.Max(0, p.File.Size)) is var size && size > 100L << 20 ? $"{a.Patches.All.Count} 个图库，{Report.Bytes(size)}" : size == 0 && a.Patches.All.Count >= 20 ? $"{a.Patches.All.Count} 个图库" : ""),
         new("补丁", "界面用的图库", "Data 里有 NewopUI.pak、Prguse 开头的、ui 开头的", "补丁 Data 文件夹的截图，要看到 NewopUI、Prguse、ui 开头的那几个", a => a.Patches.Interface.Count > 0 ? string.Join("、", a.Patches.Interface.Take(3).Select(p => p.File.Name)) : ""),
         new("补丁", "没有 JPK", "后缀是 .pak、.wzl、.wil。有 .jpk 的先别买，没工具能读", "补丁里有没有 .jpk 格式的，有的话能不能给没加密的", a => a.Patches.All.Count > 0 && !a.Patches.Of("JPK").Any() ? "清单里没有 .jpk" : ""),
 

@@ -49,9 +49,9 @@ public sealed class Arrival
         var secrets = new Secrets();
         progress("认引擎…");
         var engine = new EngineGuess(all);
-        var server = new ServerCheck(all, progress);
+        var server = new ServerCheck(all, progress, secrets);
         progress("数补丁…");
-        var patches = new Patches(all, server.Envir == "." ? "" : server.Envir, server.Wanted);
+        var patches = new Patches(all, server.Envir == "." ? "" : server.Envir, server.Wanted, secrets);
         progress("看配置器…");
         var launcher = new Launcher(all, patches, secrets);
         var arrival = new Arrival { All = all, Engine = engine, Server = server, Patches = patches, Launcher = launcher, Secrets = secrets, InterfaceOnly = interfaceOnly };
@@ -69,14 +69,22 @@ public sealed class Arrival
         void Need(bool must, string what, string ask) => Gaps.Add(new(must, what, ask));
         string Some(IEnumerable<string> names, int most = 12)
         {
-            var list = names.Select(Secrets.Hide).ToList();
+            var list = names.Select(n => Secrets.Hide(n.Replace('/', '\\'))).ToList();
             return string.Join("、", list.Take(most)) + (list.Count > most ? $" 等 {list.Count} 个" : "");
         }
         bool real = All.Real;
 
+        // 只拖了里面一层
+        if (real && !InterfaceOnly && Path.GetFileName(All.Root).ToLowerInvariant() is "mir200" or "envir" && Path.GetFileName(Path.GetDirectoryName(All.Root)) is { Length: > 0 } outer)
+        {
+            Need(true, $"你拖的是里面一层（{Path.GetFileName(All.Root)}），数据库、补丁、配置器都在它外面。把外面整个文件夹拖进来再清点，比如“{Secrets.Hide(outer)}”", "");
+            _redo = ("拖错了一层", "往外拖一层再清点，现在看到的不全。");
+        }
+
         // 大压缩包没解开，后面缺的东西很可能就在里面
         var packed = Archives.Where(a => (a.Size < 0 || a.Size > 1024 * 1024) && !Opened(a)).ToList();
         if (packed.Count > 0) Need((!Server.Found || Patches.All.Count == 0 || !Launcher.Found), $"有 {packed.Count} 个压缩包还没解开：{Some(packed.Select(a => a.Name), 4)}。先自己解开再清点一遍，缺的东西可能就在里面", "");
+        if (_redo.Title.Length == 0 && Must.Any()) _redo = ("先解压，再清点一遍", "里面还有没解开的压缩包，现在看到的不全。");
 
         if (!InterfaceOnly)
         {
@@ -92,17 +100,22 @@ public sealed class Arrival
                     bool locked = Server.Databases.Any(d => d.Trouble.Contains("密码") || d.Trouble.Contains("加密") || d.Trouble.Contains("加了密"));
                     Need(true, $"数据库缺 {lacking}" + (locked ? "，文件在，但是设了密码或者加了密" : ""), locked ? $"没有密码的数据库（{lacking}表），或者导出成 CSV 给我" : $"数据库里的{lacking}表（StdItems、Monster、Magic 这几张）");
                 }
+                if (Server.Unreadable.Count > 0) Need(true, $"这几个表有文件，但是打开看不懂：{string.Join("、", Server.Unreadable)}", $"没加密的 {string.Join("、", Server.Unreadable)}，现在这份打开是乱码");
                 if (Server.Encrypted.Count > 0) Need(Server.Encrypted.Any(ScanResult.IsGlobal) || Server.Encrypted.Count > 3, $"有 {Server.Encrypted.Count} 个脚本加密了：{Some(Server.Encrypted, 6)}", $"没加密的脚本，这几个打开是乱码：{Some(Server.Encrypted, 20)}");
                 if (real && Server.MapCount == 0 || !real && !Server.Has("地图")) Need(true, "没有地图文件", "地图文件（Mir200 里的 Map 文件夹，还有客户端补丁里的 Map）");
-                else if (Server.AbsentMaps.Count > 0) Need(Server.AbsentMaps.Count > 10, $"地图表里写了、文件没有的地图 {Server.AbsentMaps.Count} 张", $"缺的地图文件：{string.Join("、", Server.AbsentMaps.Take(30).Select(m => m + ".map"))}{(Server.AbsentMaps.Count > 30 ? $" 等 {Server.AbsentMaps.Count} 张（完整单子我可以发你）" : "")}");
+                else if (Server.AbsentMaps.Count > 0) Need(Server.AbsentMaps.Count > 10 || Server.AbsentMaps.Count * 10 > Server.WantedMaps, $"地图表里写了、文件没有的地图 {Server.AbsentMaps.Count} 张", $"缺的地图文件：{string.Join("、", Server.AbsentMaps.Take(30).Select(m => m + ".map"))}{(Server.AbsentMaps.Count > 30 ? $" 等 {Server.AbsentMaps.Count} 张（完整单子我可以发你）" : "")}");
+                if (Server.BadMaps.Count > 0) Need(Server.BadMaps.Count > 10 || Server.BadMaps.Count * 10 > Server.WantedMaps, $"有 {Server.BadMaps.Count} 张地图是空的、不完整或者读不了：{Some(Server.BadMaps, 6)}", $"这几张地图是空的或者打不开，重新发一份：{Some(Server.BadMaps, 30)}");
+                if (Server.TallMaps > 0) Need(Server.TallMaps * 10 > Server.WantedMaps, $"有 {Server.TallMaps} 张是高清地图，雄哥引擎现在读不了", "地图有没有普通尺寸的（不是高清重绘的那种），有的话发我一份");
+                if (!Server.HasProgram) Need(false, "没看到引擎程序 M2Server.exe，搬的时候用不上，但想先看看原版就开不起来", "引擎程序（M2Server.exe 和配套的几个）");
             }
         }
 
         // 旁边有同名的文件夹，或者一个叫“解开”的，就当已经解过了
-        bool Opened(Entry a) => All.Folders.Contains(a.Folder.Length > 0 ? a.Folder + "/" + a.Stem : a.Stem) || All.FoldersNamed("^解(开|压)").Any();
+        bool Opened(Entry a) => All.Folders.Contains((a.Folder.Length > 0 ? a.Folder + "/" : "") + Regex.Replace(a.Stem, @"\.part\d+$|\.7z$|\.zip$", "", RegexOptions.IgnoreCase)) || All.FoldersNamed("^解(开|压)").Any();
 
         var ui = Patches.Interface;
         if (Patches.All.Count == 0) Need(true, "没有客户端补丁", "客户端补丁整个文件夹（Data、Map、Graphics 这些），微端版的也要给我完整补丁");
+        else if (Patches.OnlyStock()) Need(true, "只看到盛大原版客户端，没有这个版本自己的补丁", "这个版本自己的补丁（不是盛大客户端），自定义的装备、怪物、界面都在里面");
         else if (ui.Count == 0) Need(InterfaceOnly, "补丁里没认出界面用的图库", "界面用的补丁（NewopUI、Prguse、ui 开头的那几个），包里没看到");
         var broken = Patches.All.Where(p => p.Trouble.Length > 0).ToList();
         if (broken.Count > 0 && real) Need(broken.Any(p => p.Use is Use.Interface or Use.Dialog), $"有 {broken.Count} 个图库不完整：{Some(broken.Select(p => p.File.Name), 6)}", $"这几个图库不完整，少了配套的索引文件或者是空的，重新发一份：{Some(broken.Select(p => p.File.Name), 20)}");
@@ -116,6 +129,8 @@ public sealed class Arrival
         else
         {
             if (Launcher.Interface.Count == 0) Need(true, "配置器里没找到界面设置", "配置器里你们配好的界面设置（GOM 的在“登录器参数”里，GEE、凌风的是 .ui 文件和 GUI_Config.ini），连文件夹一起打包");
+            else if (Launcher.Interface.All(i => i.Kind == "空文件" || i.Kind == "打不开")) Need(true, "配置器里的界面设置文件全是空的", "配置器里配好的界面设置，现在这几个文件是空的");
+            else if (real && Launcher.Interface.All(i => i.Positions == 0)) Need(false, "界面设置文件有，但没一个看得出写着窗口位置，要用配置器打开看一眼", "");
             if (Launcher.Programs.Count == 0) Need(false, "没找到配置器程序，只有它的设置文件", "登录器配置器的程序本身");
         }
         if (anyPak)
@@ -128,22 +143,27 @@ public sealed class Arrival
             else if (locks.Count > 0) Need(locks.Any(l => l.Use is Use.Interface or Use.Dialog) || locks.Count * 2 > Launcher.Paks.Count, $"有 {locks.Count} 个 PAK 没有对应的密码：{Some(locks.Select(l => l.Name))}", $"这几个 PAK 的密码：{Some(locks.Select(l => l.Name), 40)}（没设密码的说一声就行）");
             if (real && Launcher.ListedButAbsent.Count > 0) Need(false, $"密码文件里写了、包里却没有的 PAK：{Some(Launcher.ListedButAbsent)}", $"pak.txt 里写了但包里没有的补丁：{Some(Launcher.ListedButAbsent, 40)}");
         }
+        if (Launcher.Unclear > 0) Need(false, $"密码文件里有 {Launcher.Unclear} 行认不准哪截是文件名、哪截是密码，自己打开看一眼", "");
         foreach (string problem in All.Problems.Take(5)) Need(false, problem, "");
     }
+
+    private (string Title, string Text) _redo = ("", "");
 
     /// <summary>一句话结论。</summary>
     public (string Title, string Text, bool Good) Conclusion()
     {
         int must = Must.Count(g => g.Ask.Length > 0), nice = Gaps.Count(g => !g.Must && g.Ask.Length > 0);
-        if (Must.Any(g => g.Ask.Length == 0)) return ("先解压，再清点一遍", "里面还有没解开的压缩包，现在看到的不全。", false);
+        if (_redo.Title.Length > 0) return (_redo.Title, _redo.Text, false);
         string more = nice > 0 ? $"另外有 {nice} 样最好也补上。" : "";
-        if (must == 0) return (InterfaceOnly ? "界面这一套齐了" : "齐了，可以动手", (InterfaceOnly ? "图库、界面设置、密码都在。" : "服务端、补丁、配置器、密码都在。") + more, true);
+        if (must == 0) return (InterfaceOnly ? "界面这一套齐了" : "齐了，可以动手", (InterfaceOnly ? "图库、界面设置" : "服务端、补丁、配置器") + (Launcher.Locked.Any() ? $"都在，只有 {Launcher.Locked.Count()} 个不是界面用的 PAK 没密码。" : Patches.Of("PAK").Any() ? "、密码都在。" : "都在。") + more, true);
         return ($"还差 {must} 样，先找卖家补", "补齐之前先别动手。要问卖家的话已经写好，复制就能发。" + more, false);
     }
 
     /// <summary>能直接发给卖家的话。没什么要问的，返回空。</summary>
     public string Message()
     {
+        // 自己这边还没弄好，现在去问会问错
+        if (_redo.Title.Length > 0) return "";
         var asks = Gaps.Where(g => g.Ask.Length > 0).OrderByDescending(g => g.Must).Select(g => g.Ask).ToList();
         if (asks.Count == 0) return "";
         var text = new StringBuilder("你好，版本收到了，我清点了一遍，还差下面几样，麻烦补给我：\r\n");

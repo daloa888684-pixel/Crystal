@@ -97,7 +97,7 @@ try
         Is(a.Launcher.ListedButAbsent.SequenceEqual(["技能特效.pak"]), "密码文件里有、包里没有", string.Join("、", a.Launcher.ListedButAbsent));
         Is(a.Launcher.Interface.Any(i => i.File.Name == "mir.ui" && i.Kind.Contains("Delphi") && i.Positions == -1), "认出 Delphi 窗口格式");
         Is(a.Launcher.SecretFiles.Any(s => s.File.Name == "GUI_Config.ini"), "GUI_Config.ini 里的密码也算");
-        Is(a.Server.Lines.Any(l => l.What == "别的 Envir" && l.Text.Contains("备份")), "提醒还有一个备份的 Envir");
+        Is(a.Server.Lines.Any(l => l.What == "备份的 Envir" && l.Text.Contains("备份")), "提醒还有一个备份的 Envir");
         Is(a.Gaps.Any(g => g.What.Contains("更多补丁.rar") && g.Ask.Length == 0), "没解开的压缩包提醒自己先解");
         Is(a.Gaps.Any(g => g.Ask.Contains("Hum3.wzl")), "少了 wzx 的跟卖家要");
         Is(a.Message().Contains("这几个 PAK 的密码：怪物.pak（"), "我们自己写的话没被遮坏", a.Message());
@@ -121,6 +121,14 @@ try
         Is(Guess(@"登录器\MakeGameLogin.exe", @"登录器\GUI_Config.ini") is { Sure: Sureness.Family, Name: "GEE 系" }, "只有配置器时，只说是 GEE 这一系");
         Is(Guess(@"配置器\GameOfMir登录器生成器.exe") is { Sure: Sureness.Family, Name: "GOM" }, "只知道是 GOM，不硬分新老");
         Is(Guess(@"Mir200\M2Server.exe", @"Mir200\Envir\MapInfo.txt") is { Sure: Sureness.Unknown, Name: "" }, "没有痕迹就说认不准");
+        Is(Guess(@"ET引擎\ET登录器配置器.exe", @"GOM素材\a.pak") is { Name: EngineGuess.Et }, "ET 的包里有个 GOM素材 文件夹，还是 ET");
+        Is(Guess(@"ET引擎\ET登录器配置器.exe", @"GOM引擎\a.exe") is { Sure: Sureness.Unknown } both && both.Title.Contains("ET") && both.Title.Contains("GOM"), "ET 和 GOM 一样重，说认不准");
+        Is(Guess(@"GOM转凌风教程\a.txt").Sure == Sureness.Unknown, "只有一个教程文件夹，不下结论");
+        {
+            string named = Path.Combine(work, "【ET引擎】某版本");
+            Fakes.Put(named, "a.txt", "1");
+            Same(Arrival.FromFolder(named).Engine.Name, EngineGuess.Et, "引擎名只写在最外层也认");
+        }
         Is(Guess(@"PLANET\reset.exe", @"Data\budget.ini", @"gee-whizz.txt").Clues.Count == 0, "碰巧带这几个字母的不算");
         Is(Guess(@"a\GEEM2.DB", @"b\UI_0\UI.db") is { Sure: Sureness.Unknown }, "两家的痕迹一样重时不硬选");
     }
@@ -136,6 +144,30 @@ try
         Is(d.Files.Count == 2 && d.Files.Any(f => f.Path == "D:/版本/Mir200/Envir/MapInfo.txt" && f.Size == 1234) && d.Files.Any(f => f.Path.EndsWith("Market_Def/QFunction-0.txt")), "dir /s", string.Join("；", d.Files));
         var b = Inventory.FromListing("D:\\版本\\补丁\\Data\\NewopUI.pak\r\nD:\\版本\\补丁\\Data\r\nD:\\版本\\补丁\\Data\\ui_n.pak  12.5 MB\r\n· Prguse.pak\t3 KB\r\n");
         Is(b.Files.Count == 3 && b.Files.Any(f => f.Path.EndsWith("ui_n.pak") && f.Size == 13107200) && b.Files.Any(f => f.Path == "Prguse.pak" && f.Size == 3072), "dir /s /b 和网盘复制的", string.Join("；", b.Files));
+        foreach (var (what, list, path, bytes) in new[]
+        {
+            ("网盘，名字 日期 大小", "文件名\t修改时间\t大小\nNewopUI.pak\t2026-12-01 10:20\t12.5MB\nui_n.pak\t2026-12-01 10:21\t3MB", "NewopUI.pak", 13107200L),
+            ("网盘，名字 大小 日期", "NewopUI.pak\t12.5MB\t2026-12-01 10:20", "NewopUI.pak", 13107200L),
+            ("大小用一个空格", "NewopUI.pak 12.5MB", "NewopUI.pak", 13107200L),
+            ("大小在括号里", "NewopUI.pak（12.5MB）", "NewopUI.pak", 13107200L),
+            ("日期粘在后面", "NewopUI.pak  2026/12/1 10:20  12.5 MB", "NewopUI.pak", 13107200L),
+            ("7z l", "   Date      Time    Attr         Size   Compressed  Name\n------------------- ----- ------------ ------------  ------------------------\n2026-12-01 10:20:30 D....            0            0  Mir200\\Envir\n2026-12-01 10:20:30 ....A         1234          567  Mir200\\Envir\\Map Info.txt", "Mir200/Envir/Map Info.txt", 1234L),
+            ("unrar l", "    ..A....         1234  2026-12-01 10:20  Mir200\\Envir\\MapInfo.txt", "Mir200/Envir/MapInfo.txt", 1234L),
+            ("dir 带上午", " D:\\版\\Envir 的目录\n\n2026/12/01 周二 上午 10:20             1,234 MapInfo.txt", "D:/版/Envir/MapInfo.txt", 1234L),
+            ("PowerShell", "    目录: D:\\版\\Envir\n\nMode                 LastWriteTime         Length Name\n----                 -------------         ------ ----\nd-----         2026/12/1     10:20                Market_Def\n-a----         2026/12/1     10:20           1234 MapInfo.txt", "D:/版/Envir/MapInfo.txt", 1234L),
+            ("tree /a", "D:.\n+---补丁 v1.76\n|   +---Data\n|   |       ui_n.pak\n\\---Mir200\n    \\---Map\n            0.map", "补丁 v1.76/Data/ui_n.pak", -1L),
+            ("Linux tree", ".\n├── 补丁 v1.76\n│   └── Data\n│       └── ui_n.pak\n└── a.txt", "补丁 v1.76/Data/ui_n.pak", -1L),
+        })
+        {
+            var got = Inventory.FromListing(list);
+            Is(got.Files.Any(f => f.Path.EndsWith(path) && f.Size == bytes) && !got.Files.Any(f => f.Path.Contains("10:20") || f.Path.Contains("Mode")), what, string.Join("；", got.Files.Select(f => $"{f.Path}={f.Size}")));
+        }
+        Is(Inventory.FromListing("a.pak\n1,717 个文件\n共 20 项").Files.Count == 1, "合计那行不算文件");
+        string Ticked(string list) => string.Join("、", PrepaySheet.Points.Where(p => p.Found(Arrival.FromListing(list)).Length > 0).Select(p => p.What));
+        Is(!Ticked("a.pak 1KB\nb.pak 1KB\nc.pak 1KB\nd.pak 1KB\ne.pak 1KB").Contains("完整补丁"), "五个 1KB 的图库不算完整补丁");
+        Is(!Ticked(@"盛大客户端\Map\0.map").Contains("地图"), "客户端的 Map 不算服务端的地图");
+        Is(!Ticked("Mir200\\Envir\\MapInfo.txt\nMir200\\GameLog.mdb").Contains("数据库"), "日志库不算数据库");
+        Is(Ticked("Mud2\\DB\\StdItems.DB\nMud2\\DB\\Monster.DB\nMud2\\DB\\Magic.DB").Contains("数据库"), "只贴了数据库也勾得上");
         string zip = Path.Combine(work, "没解开.zip");
         using (var z = new ZipArchive(File.Create(zip), ZipArchiveMode.Create, false, GomImportCheck.Tests.Samples.Gbk)) foreach (string n in new[] { "版本/Mir200/Envir/MapInfo.txt", "版本/补丁/界面.pak", "版本/空的/" }) z.CreateEntry(n);
         Is(Inventory.FromZip(zip).Files.Any(f => f.Path == "版本/补丁/界面.pak"), "zip 不解开也能看名字，中文不乱");
@@ -159,7 +191,7 @@ try
             Fakes.Put(folder, name, text);
             var all = Inventory.FromFolder(folder);
             var secrets = new Secrets();
-            var launcher = new Launcher(all, new Patches(all, "", new HashSet<string>()), secrets);
+            var launcher = new Launcher(all, new Patches(all, "", new HashSet<string>(), secrets), secrets);
             return (launcher, string.Join("", launcher.Paks.OrderBy(p => p.Name, StringComparer.Ordinal).Select(p => p.Name[0] + (p.State == Secret.Has ? "有" : "无"))));
         }
         foreach (var (what, text, want) in new[]
@@ -171,12 +203,95 @@ try
             ("密码写前面", "abcd1|Data\\甲.pak\n", "u无乙无甲有"),
             ("分段写", "[甲.pak]\nPassword=abcd1\n[ui_c.pak]\nPassword=\n", "u无乙无甲有"),
             ("空的", "", "u无乙无甲无"),
+            ("密码写前面，空格隔开", "Zq71kk 甲.pak\nZq72kk----ui_c.pak\nZq73kk D:\\客户端\\Data\\乙 二.pak", "u有乙有甲有"),
+            ("注释掉的不算", ";甲.pak|示例密码\n//ui_c.pak|abcd1\n#乙 二.pak|abcd2", "u无乙无甲无"),
+            ("写着没有的不算有", "甲.pak|未知\nui_c.pak|???\n乙 二.pak //衣服补丁", "u无乙无甲无"),
+            ("分两行写", "File1=Data\\甲.pak\nPass1=abcd1\nFile2=Data\\ui_c.pak\nPass2=\n", "u无乙无甲有"),
+            ("先列名字再列密码", "File1=Data\\甲.pak\nFile2=Data\\ui_c.pak\nPass1=\nPass2=abcd2\n", "u有乙无甲无"),
+            ("一行名字一行密码", "甲.pak\nabcd1\nui_c.pak\nabcd2\n", "u有乙无甲有"),
+            ("后面还有别的列", "甲.pak|Zq71kk|1\nui_c.pak 密码：Zq72kk //界面", "u有乙无甲有"),
             ("只有说明", "把补丁放到客户端\n", "u无乙无甲无"),
         }) Same(Read(text).Item2, want, what);
+        Same(Read("D:\\客户端\\技能\\*.pak|abcd9").Item2, "u无乙无甲无", "别的文件夹的总密码不算这里的");
+        Is(Read("甲.pak|没有密码").Item1.Paks.Single(p => p.Name == "甲.pak").State == Secret.NoneNeeded, "写明没设密码");
+        var unclear = Read("Zq71kk 不在包里.pak\nData\\另一个.pak|Zq72kk").Item1;
+        Is(unclear.ListedButAbsent.SequenceEqual(["另一个.pak"]) && unclear.Unclear == 1, "分不清名字和密码的只报个数", string.Join("、", unclear.ListedButAbsent));
         Same(Read("D:\\客户端\\Data\\*.pak|abcd9").Item2, "u有乙有甲有", "一个密码管全部");
         Is(Read("甲.pak 是界面补丁，必须装\n乙 二.pak=abcd5", "登录器/说明.txt").Item2 == "u无乙有甲无", "别的文件里，像密码表的才算，说明文字不算");
         Is(Read("").Item1.SecretFiles.Single().Result.Contains("空的"), "空的 pak.txt 说清楚");
         Is(!Read("甲.pak|abcd1", "补丁密码.txt").Item1.HasPakTxt && Read("甲.pak|abcd1", "补丁密码.txt").Item2.Contains("甲有"), "不叫 pak.txt 的密码文件也认");
+    }
+
+    Section("遮密码");
+    {
+        var secrets = new Secrets();
+        foreach (var (name, want) in new[]
+        {
+            ("解压密码Kx93pp.txt", "解压密码＊＊＊.txt"), ("提取码 a7k2", "提取码 ＊＊＊"), ("GEE引擎 解压密码Kx93pp", "GEE引擎 解压密码＊＊＊"), ("Kx93pp是解压密码.txt", "＊＊＊是解压密码.txt"), ("pass-abc123", "pass-＊＊＊"),
+            ("ui密码Kx93pp.wzl", "ui密码＊＊＊.wzl"), ("密码.txt", "密码.txt"), ("免密码界面", "免密码界面"), ("密码文件.txt", "密码文件.txt"), ("补丁密码表", "补丁密码表"), ("Passion.pak", "Passion.pak"), ("compass.ini", "compass.ini"),
+        }) Same(secrets.Hide(name), want, "遮 " + name);
+        secrets.Saw("Zq71kk|1"); secrets.Saw("1520");
+        Same(secrets.Cover("补丁Zq71kk 有 1520 张"), "补丁＊＊＊ 有 1520 张", "纯数字的不遮掉我们自己的数");
+        // 各种写法都造一份，结果里一处都不能漏
+        string[] shapes = ["{p}|{s}", "{s} {p}", "{s}----{p}", "{s}:{p}", "D:\\某\\{p}|{s}", "{p}|{s}|1", "{p} 密码{s}", "1={p}|{s}", "{p}|{s} //备注", "[{p}]\nPassword={s}", "{p}\n{s}", "{s},没有这个.pak", "{s} 没有这个.pak", "{s}|Data\\没有这个.pak", "密码{s}={p}"];
+        for (int i = 0; i < shapes.Length; i++)
+        {
+            string folder = Path.Combine(work, "漏不漏" + i), secret = "Kq9xW" + i + "vT";
+            Fakes.Put(folder, "补丁/Data/ui_x.pak", Fakes.Noise(50, 1));
+            Fakes.Put(folder, $"{secret}/登录器配置器/pak.txt", shapes[i].Replace("{p}", "ui_x.pak").Replace("{s}", secret));
+            var a = Arrival.FromFolder(folder);
+            string output = folder + "_结果";
+            Report.Write(a, output);
+            PrepaySheet.Write(a, Path.Combine(output, "对照.html"));
+            Is(!Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories).Any(f => File.ReadAllText(f).Contains(secret, StringComparison.OrdinalIgnoreCase)) && !a.Message().Contains(secret), "写法 " + shapes[i].Replace("\n", "⏎") + " 不漏密码");
+        }
+    }
+
+    Section("没齐就不许说齐");
+    {
+        Arrival Broken(string name, Action<string> change, bool only = false) { string folder = Path.Combine(work, "差_" + name); Fakes.Complete(folder); change(folder); return Arrival.FromFolder(folder, only); }
+        void Empty(string folder, string pattern) { foreach (string f in Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories)) File.WriteAllBytes(f, []); }
+        string Envir(string f) => Path.Combine(f, "服务端", "Mir200", "Envir");
+        foreach (var (name, change) in new (string, Action<string>)[]
+        {
+            ("界面设置全空", f => Empty(Path.Combine(f, "登录器配置器", "登录器参数"), "*")),
+            ("地图全空", f => Empty(Path.Combine(f, "服务端"), "*.map")),
+            ("地图全是高清", f => { foreach (string m in Directory.EnumerateFiles(Path.Combine(f, "服务端"), "*.map", SearchOption.AllDirectories)) File.WriteAllBytes(m, Fakes.Map(20, 20, 38, 104)); }),
+            ("四张图少两张", f => { File.Delete(Path.Combine(f, "服务端", "Mir200", "Map", "0.map")); File.Delete(Path.Combine(f, "服务端", "Mir200", "Map", "3.map")); }),
+            ("只有说明没有数据库", f => { Directory.Delete(Path.Combine(f, "服务端", "Mud2"), true); foreach (string x in new[] { "物品说明.xlsx", "怪物爆率表.xls", "技能介绍.xls" }) Fakes.Put(f, x, Fakes.Noise(500, 1)); }),
+            ("脚本全空", f => Empty(Path.Combine(Envir(f), "Market_Def"), "*")),
+            ("爆率全空", f => Empty(Path.Combine(Envir(f), "MonItems"), "*")),
+            ("地图表刷怪表加密", f => { File.WriteAllBytes(Path.Combine(Envir(f), "MapInfo.txt"), Fakes.Noise(2000, 1)); File.WriteAllBytes(Path.Combine(Envir(f), "MonGen.txt"), Fakes.Noise(2000, 2)); }),
+            ("数据库是空文件", f => Empty(Path.Combine(f, "服务端", "Mud2"), "*")),
+            ("密码全是未知", f => Fakes.Put(f, "登录器配置器/pak.txt", "ui_n.pak|未知\nPrguse.pak|未知\n")),
+            ("只有盛大原版客户端", f =>
+            {
+                Directory.Delete(Path.Combine(f, "补丁"), true);
+                foreach (string n in new[] { "Tiles", "Objects", "Hum", "Weapon", "Mon1", "Prguse" }.Concat(Enumerable.Range(2, 30).Select(i => "Mon" + i))) { Fakes.Put(f, $"盛大客户端/Data/{n}.wzl", Fakes.Noise(50, 1)); Fakes.Put(f, $"盛大客户端/Data/{n}.wzx", Fakes.Index(1)); }
+            }),
+        })
+        {
+            var a = Broken(name, change);
+            Is(!a.Conclusion().Good, name + "：不算齐");
+            Is(a.Message().Length > 40, name + "：知道跟卖家要什么");
+        }
+        var partly = Broken("两个怪物图没密码", f => Fakes.Put(f, "登录器配置器/pak.txt", "ui_n.pak|a1b2c3\nPrguse.pak|a1b2c3\nHum90.pak|a1b2c3\nItems1.pak|a1b2c3\n"));
+        Is(partly.Conclusion() is { Good: true } c && c.Text.Contains("1 个不是界面用的 PAK 没密码") && !c.Text.Contains("密码都在"), "少个把不要紧的密码，话不自相矛盾", partly.Conclusion().Text);
+        var outside = Broken("地图只在补丁里", f => Directory.Move(Path.Combine(f, "服务端", "Mir200", "Map"), Path.Combine(f, "补丁", "Map2")));
+        Is(outside.Server.Lines.Any(l => l.What == "地图在哪"), "地图不在服务端里，说清在哪");
+
+        var copied = Broken("备份更浅", f =>
+        {
+            foreach (string file in Directory.EnumerateFiles(Envir(f), "*", SearchOption.AllDirectories)) Fakes.Put(f, "旧备份/Envir/" + Path.GetRelativePath(Envir(f), file), File.ReadAllBytes(file));
+            Fakes.Put(f, "服务端/Mir200/Envir/Market_Def/QFunction-0.txt", Fakes.Noise(2000, 3));
+        });
+        Is(copied.Server.Envir == "服务端/Mir200/Envir" && !copied.Conclusion().Good, "看的是正式的，不是更浅的备份", copied.Server.Envir);
+        var two = Broken("两个服务端", f => GomImportCheck.Tests.Samples.Create(Path.Combine(f, "二区")));
+        Is(two.Server.Lines.Any(l => l.What == "别的服务端" && l.Text.Contains("二区")), "两个真服务端，说清还有一个没看");
+
+        string inner = Path.Combine(work, "差_四张图少两张", "服务端", "Mir200");
+        var layer = Arrival.FromFolder(inner);
+        Is(layer.Conclusion().Title == "拖错了一层" && layer.Message().Length == 0, "只拖了 Mir200，让他往外拖，不让他去问卖家", layer.Conclusion().Title);
     }
 
     Section("地图格式");
@@ -226,6 +341,15 @@ try
         Fakes.Complete(Path.Combine(outer, "版本"));
         Report.Write(Arrival.FromFolder(Path.Combine(outer, "版本")), Path.Combine(outer, "版本_到货清点_1"));
         Is(Inventory.FromFolder(outer).Files.All(f => !f.Path.Contains("到货清点_1")), "自己写的结果不算版本的东西");
+
+        // 一行特别长的设置，不许卡住
+        string longLine = Path.Combine(work, "长行");
+        Fakes.Put(longLine, "登录器配置器/a.ini", new string('a', 600_000) + "=1\n" + new string('b', 300_000));
+        Fakes.Put(longLine, "登录器配置器/mir.ui", "Left=5\n" + new string('c', 600_000));
+        Fakes.Put(longLine, "登录器配置器/pak.txt", new string('d', 300_000) + ".pak|x");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Arrival.FromFolder(longLine);
+        Is(watch.Elapsed.TotalSeconds < 5, "几十万字的长行几秒内看完", watch.Elapsed.ToString());
 
         // 每个文件随机弄坏一段，什么时候都不许崩
         var random = new Random(20270101);

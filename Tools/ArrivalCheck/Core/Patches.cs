@@ -42,7 +42,7 @@ public sealed class Patches
     }
 
     /// <param name="wanted">脚本里 NPC 窗口点名要用的图库。</param>
-    public Patches(Inventory all, string envir, IReadOnlySet<string> wanted)
+    public Patches(Inventory all, string envir, IReadOnlySet<string> wanted, Secrets secrets)
     {
         var paths = all.Files.GroupBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         foreach (var file in all.Files)
@@ -57,7 +57,7 @@ public sealed class Patches
             if (file.Ext == ".lib" && !Regex.IsMatch(file.Folder, @"(^|/)data($|/)", RegexOptions.IgnoreCase)) continue;
             if (index.Length > 0)
             {
-                if (!paths.TryGetValue(file.Path[..^4] + index, out var twin)) trouble = $"少了配套的 {file.Stem}{index}，没有它读不出图";
+                if (!paths.TryGetValue(file.Path[..^4] + index, out var twin)) trouble = $"少了配套的 {secrets.Hide(file.Stem + index)}，没有它读不出图";
                 else if (all.Real) (count, trouble) = Positions(twin);
             }
             if (trouble.Length == 0 && file.Size == 0) trouble = "是空文件";
@@ -77,6 +77,14 @@ public sealed class Patches
             return count < 0 || 48 + (long)count * 4 > stream.Length + 8 ? (-1, "") : (count, "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return (-1, $"{index.Name} 打不开"); }
+    }
+
+    /// <summary>盛大原版客户端的图库全在一个 Data 里。全是原版的，说明没给版本自己的补丁。</summary>
+    public bool OnlyStock()
+    {
+        if (All.Count == 0 || All.Any(p => p.Format is not ("WZL" or "WIL"))) return false;
+        var stock = All.GroupBy(p => p.File.Folder, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() >= 30 && new[] { "tiles", "objects", "hum", "weapon", "mon1", "prguse" }.All(n => g.Any(p => p.File.Stem.Equals(n, StringComparison.OrdinalIgnoreCase)))).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return stock.Count > 0 && All.All(p => stock.Contains(p.File.Folder));
     }
 
     public static string Name(Use use) => use switch

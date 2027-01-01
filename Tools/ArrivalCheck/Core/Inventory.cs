@@ -69,19 +69,33 @@ public sealed class Inventory
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         try
         {
-            using var zip = new ZipArchive(File.OpenRead(path), ZipArchiveMode.Read, false, Encoding.GetEncoding("GB18030"));
+            using var stream = File.OpenRead(path);
+            using var zip = new ZipArchive(stream, ZipArchiveMode.Read, false, Encoding.GetEncoding("GB18030"));
             return FromPaths(zip.Entries.Select(e => (e.FullName, e.FullName.EndsWith('/') || e.FullName.EndsWith('\\') ? -2 : e.Length)));
         }
         catch (InvalidDataException) { throw new UserException("这个 zip 打不开，可能没下完，也可能加了密。"); }
     }
 
-    private static readonly Regex TreeLine = new(@"^(?<lead>(?:[│┃|]|[ \t\u00A0\u3000])*)(?:[├└┣┗+\\`][─━\-]+\s*)(?<name>.+)$", RegexOptions.Compiled);
-    private static readonly Regex DirHead = new(@"^\s*(?:Directory of\s+(?<path>.+?)|(?<path>[A-Za-z]:\\.*?|\\\\.*?)\s*的目录)\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex DirLine = new(@"^\s*\d{2,4}[-/.]\d{1,2}[-/.]\d{1,4}\s+(?:(?:周|星期)\S+\s+)?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\s+(?<size><DIR>|<JUNCTION>|[\d,.]+)\s+(?<name>.+?)\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex SizeTail = new(@"(?:\s{2,}|\t+)(?<n>\d[\d,]*(?:\.\d+)?)\s*(?<u>字节|bytes?|[KMGT]i?B?)?\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    // ---------- 卖家给的清单 ----------
+
+    private static Regex R(string pattern) => new(pattern, RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private const string Date = @"\d{2,4}[-/.年]\d{1,2}[-/.月]\d{1,4}日?", Clock = @"(?:(?:周|星期)\S+\s+)?(?:(?:上午|下午)\s*)?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?";
+    private static readonly Regex TreeLine = R(@"^(?<lead>[│┃| \t\u00A0\u3000]*)(?<mark>[├└┣┗][─━]+|[+\\`|]-{2,})\s*(?<name>.+)$");
+    private static readonly Regex DirHead = R(@"^\s*(?:(?:Directory of|Directory:|目录[:：])\s*(?<path>.+?)|(?<path>[A-Za-z]:\\.*?|\\\\.*?)\s*的目录)\s*$");
+    private static readonly Regex DirLine = R($@"^\s*{Date}\s+{Clock}\s+(?<size><DIR>|<JUNCTION>|[\d,.]+)\s+(?<name>.+?)\s*$");
+    /// <summary>PowerShell 的 ls：d-----  日期 时间  名字；-a----  日期 时间  大小 名字。</summary>
+    private static readonly Regex ShellLine = R($@"^\s*(?:(?<dir>d)[a-z\-]{{4,5}}\s+{Date}\s+{Clock}\s+(?<name>.+?)|[\-l][a-z\-]{{4,5}}\s+{Date}\s+{Clock}\s+(?<size>\d+)\s+(?<name>.+?))\s*$");
+    /// <summary>7z l：日期 时间 属性 大小 压缩后 名字。</summary>
+    private static readonly Regex SevenLine = R($@"^\s*{Date}\s+{Clock}\s+(?<attr>[D.][RHSALCIN.]{{4}})\s+(?:(?<size>\d+)\s+)?(?:\d+\s+)?(?<name>\S.*?)\s*$");
+    /// <summary>unrar l：属性 大小 [压缩后 压缩率] 日期 时间 [校验] 名字。</summary>
+    private static readonly Regex RarLine = R($@"^\s*(?<attr>[\-.DRHSAIC]{{7,10}}|[d\-][rwxst\-]{{9}})\s+(?<size>\d+)\s+(?:\d+\s+\d+%\s+)?{Date}\s+{Clock}\s+(?:[0-9A-F]{{8}}\s+)?(?<name>\S.*?)\s*$");
+    private static readonly Regex Summary = R(@"^[\d,]+\s*(?:个文件|个项目|File\(s\)|个目录|Dir\(s\)|files?,|folders?)|^共\s*[\d,]+|^(?:文件夹 PATH|Folder PATH|卷 .*PATH|卷序列号|卷的序列号|Volume |驱动器 |所列文件总数|Total Files|Mode\s+LastWriteTime|Date\s+Time\s+Attr|名称\s|[-=\s]{6,}$)|^(?:文件名|名称|大小|修改日期|修改时间|类型)$");
+    private const string Unit = @"(?:字节|bytes?|[KMGT]i?B|[KMG])";
+    private static readonly Regex SizeTail = R($@"(?:\s*[（(\[]\s*(?<n>\d[\d,]*(?:\.\d+)?)\s*(?<u>{Unit})\s*[)）\]]|\s+(?<n>\d[\d,]*(?:\.\d+)?)\s*(?<u>{Unit})|(?:\s{{2,}}|\t+)(?<n>\d[\d,]*))\s*$");
+    private static readonly Regex DateTail = R($@"\s+{Date}(?:\s+{Clock})?\s*$|\s+(?:文件夹|应用程序|文本文档|\S{{1,8}}\s?文件|--?)\s*$");
 
     /// <summary>
-    /// 卖家给的清单：dir /s、dir /s /b、tree /f、网盘里复制出来的名字，或者照着截图自己打的，都行。一行一个。
+    /// 卖家给的清单：dir、tree、PowerShell 的 ls、7z 和 rar 的列表、网盘里复制出来的名字，或者照着截图自己打的，都行。一行一个。
     /// </summary>
     public static Inventory FromListing(string text)
     {
@@ -90,36 +104,74 @@ public sealed class Inventory
         // tree 的每一层：缩进多宽 → 文件夹名
         var levels = new List<(int Width, string Name)>();
         string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        bool tree = lines.Count(l => l.IndexOfAny(['├', '└', '┣', '┗']) >= 0 || Regex.IsMatch(l, @"^[| ]*[+\\]---")) >= 2;
+        bool tree = lines.Count(l => l.Length < 1000 && TreeLine.IsMatch(l)) >= 2;
         foreach (string raw in lines)
         {
             string line = raw.TrimEnd();
-            if (line.Trim().Length == 0) continue;
-            if (DirHead.Match(line) is { Success: true } head) { folder = head.Groups["path"].Value.TrimEnd('\\', '/'); continue; }
-            if (DirLine.Match(line) is { Success: true } row)
-            {
-                string name = row.Groups["name"].Value, size = row.Groups["size"].Value;
-                if (name is "." or "..") continue;
-                found.Add((folder + "/" + name, size[0] == '<' ? -2 : long.TryParse(Regex.Replace(size, "[,.]", ""), out long n) ? n : -1));
-                continue;
-            }
+            if (line.Trim().Length == 0 || line.Length > 1000) continue;
+            if (DirHead.Match(line) is { Success: true } head) { folder = head.Groups["path"].Value.TrimEnd('\\', '/') + "/"; continue; }
+            if (Row(line) is var (name, size)) { if (name is not ("." or "..")) found.Add((name, size)); continue; }
             if (tree && Tree(line)) continue;
-            string item = line.Trim().Trim('"').TrimStart('·', '•', '●', '-', '*').Trim();
-            if (Regex.IsMatch(item, @"^\d+\s*(个文件|File\(s\)|个目录|Dir\(s\))|^(文件夹 PATH|Folder PATH|卷序列号|卷的序列号|Volume|驱动器|所列文件总数|Total Files)", RegexOptions.IgnoreCase)) continue;
-            long bytes = -1;
-            if (SizeTail.Match(item) is { Success: true } tail && tail.Index > 0) (bytes, item) = (Size(tail), item[..tail.Index].TrimEnd());
-            if (item.Length > 400) continue;
-            bool isFolder = item.EndsWith('\\') || item.EndsWith('/');
-            found.Add((item, isFolder ? -2 : bytes));
+            string item = line.Trim().Trim('"').TrimStart('·', '•', '●', '*').Trim();
+            if (item.StartsWith("- ")) item = item[2..].Trim();
+            if (Summary.IsMatch(item)) continue;
+            if (item.Contains('\t')) item = Columns(item, out size);
+            else size = Trim(ref item);
+            if (item.Length is 0 or > 400) continue;
+            found.Add((item, item.EndsWith('\\') || item.EndsWith('/') ? -2 : size));
         }
         return FromPaths(found);
+
+        // dir、ls、7z、rar 的一行
+        (string, long)? Row(string line)
+        {
+            if (SevenLine.Match(line) is { Success: true } seven) return (seven.Groups["name"].Value, seven.Groups["attr"].Value[0] is 'D' or 'd' ? -2 : Number(seven));
+            if (DirLine.Match(line) is { Success: true } dir) return (Put(dir), dir.Groups["size"].Value[0] == '<' ? -2 : Number(dir));
+            if (ShellLine.Match(line) is { Success: true } shell) return (Put(shell), shell.Groups["dir"].Success ? -2 : Number(shell));
+            if (RarLine.Match(line) is { Success: true } rar) return (rar.Groups["name"].Value, rar.Groups["attr"].Value.Contains('D', StringComparison.OrdinalIgnoreCase) ? -2 : Number(rar));
+            return null;
+            string Put(Match m) => m.Groups["name"].Value is "." or ".." ? "." : folder + m.Groups["name"].Value;
+            static long Number(Match m) => long.TryParse(Regex.Replace(m.Groups["size"].Value, "[,.]", ""), out long n) ? n : -1;
+        }
+
+        // 网盘和资源管理器里复制出来的：名字、日期、大小用制表符隔开，先后不一定
+        static string Columns(string line, out long size)
+        {
+            size = -1;
+            string name = "";
+            foreach (string cell in line.Split('\t').Select(c => c.Trim()).Where(c => c.Length > 0))
+            {
+                if (Regex.IsMatch(cell, $@"^(?:{Date}(?:\s+{Clock})?|{Clock}|--?|文件夹|\S{{1,8}}\s?文件)$", RegexOptions.IgnoreCase)) continue;
+                if (SizeTail.Match("  " + cell) is { Success: true, Index: 0 } tail) { size = Inventory.Size(tail); continue; }
+                if (name.Length == 0) name = cell;
+            }
+            return name;
+        }
+
+        // 名字后面粘着日期、大小的，一截一截去掉
+        static long Trim(ref string item)
+        {
+            long size = -1;
+            for (int i = 0; i < 4; i++)
+                if (SizeTail.Match(item) is { Success: true, Index: > 0 } tail) (size, item) = (Inventory.Size(tail), item[..tail.Index].TrimEnd());
+                else if (DateTail.Match(item) is { Success: true, Index: > 0 } date) item = item[..date.Index].TrimEnd();
+                else break;
+            return size;
+        }
 
         bool Tree(string line)
         {
             var match = TreeLine.Match(line);
             string name;
             int width;
-            if (match.Success) (width, name) = (match.Groups["lead"].Length, match.Groups["name"].Value.Trim());
+            bool isFolder = false;
+            if (match.Success)
+            {
+                (width, name) = (match.Groups["lead"].Length, match.Groups["name"].Value.Trim());
+                // Windows 的 tree 有横线的全是文件夹；Linux 的 tree（├── 、|--）文件也有横线，看后缀
+                string mark = match.Groups["mark"].Value;
+                isFolder = mark is "├─" or "└─" or "┣━" or "┗━" or "+---" or "\\---" || !Regex.IsMatch(name, @"\.[A-Za-z0-9]{1,5}$");
+            }
             else
             {
                 // tree /f 里文件前面只有竖线和空格，没有横线
@@ -129,13 +181,10 @@ public sealed class Inventory
                 (width, name) = (at, line[at..].Trim());
             }
             if (name.Length == 0) return true;
-            bool plain = !match.Success;
-            // 有横线的是文件夹或者 Linux 版 tree 的文件；没横线的是文件，归到最近的文件夹
+            long size = Trim(ref name);
             while (levels.Count > 0 && levels[^1].Width >= width) levels.RemoveAt(levels.Count - 1);
-            string path = string.Join('/', levels.Select(l => l.Name).Append(name));
-            bool looksFile = plain || Regex.IsMatch(name, @"\.[A-Za-z0-9]{1,5}$");
-            found.Add((path, looksFile ? -1 : -2));
-            if (!looksFile) levels.Add((width, name));
+            found.Add((string.Join('/', levels.Select(l => l.Name).Append(name)), isFolder ? -2 : size));
+            if (match.Success) levels.Add((width, name));
             return true;
         }
     }

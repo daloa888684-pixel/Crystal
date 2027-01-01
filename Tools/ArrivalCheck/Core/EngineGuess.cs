@@ -56,8 +56,9 @@ public sealed class EngineGuess
         foreach (var (engine, word) in Words)
         {
             var names = all.Files.Where(f => f.Ext is ".exe" or ".dll" or ".chm" or ".ini" or ".db" && word.IsMatch(f.Name) && !Regex.IsMatch(f.Name, @"^(GameOfMir(登录器|登陆器|引擎)|GEEM2\.DB)", RegexOptions.IgnoreCase)).Select(f => f.Name)
-                .Concat(folders.Select(Last).Where(n => word.IsMatch(n))).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
-            if (names.Count > 0) Add(engine, 3, $"名字里写着：{string.Join("、", names)}", Guessed);
+                .Concat(folders.Select(Last).Append(Last(all.Root.Replace('\\', '/'))).Where(n => word.IsMatch(n))).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
+            // “GOM素材”“GOM转凌风教程”这种，说的不是这个版本用什么引擎
+            if (names.Count > 0) Add(engine, names.All(n => Regex.IsMatch(n, "素材|教程|转|对照|工具箱")) ? 1 : 3, $"名字里写着：{string.Join("、", names)}", Guessed);
         }
         if (all.Real)
         {
@@ -81,34 +82,31 @@ public sealed class EngineGuess
 
     private void Decide()
     {
-        int family = Clues.Where(c => c.Engine.StartsWith("GEE 这一系")).Sum(c => c.Points), gom = Clues.Where(c => c.Engine == "GOM").Sum(c => c.Points);
+        int Sum(string engine) => Clues.Where(c => c.Engine == engine).Sum(c => c.Points);
+        int family = Clues.Where(c => c.Engine.StartsWith("GEE 这一系")).Sum(c => c.Points), gom = Sum("GOM");
         foreach (string engine in new[] { OldGom, NewGom, Gee, Lf, V8, Et, Pc996, Hero, Blue })
         {
-            int own = Clues.Where(c => c.Engine == engine).Sum(c => c.Points);
-            // 沾边的只给已经有自己线索的加分
+            int own = Sum(engine);
+            // 沾边的只给已经有自己线索的加分；64 位这种一分的，自己站不住
             if (own > 0 && GeeFamily.Contains(engine)) own += family;
             if (own > 1 && engine is OldGom or NewGom) own += gom;
-            if (own > 0) Points[engine] = own;
+            if (own > 1 || own > 0 && engine is not (OldGom or NewGom)) Points[engine] = own;
         }
-        // 64 位这种一分的线索，没有别的撑着不算
-        if (Points.GetValueOrDefault(NewGom) == 1 && gom == 0) Points.Remove(NewGom);
+        // 只知道是哪一家
+        bool sixty = Sum(NewGom) == 1;
+        if (gom > 0 && !Points.ContainsKey(OldGom) && !Points.ContainsKey(NewGom)) Points["GOM"] = gom + (sixty ? 1 : 0);
+        if (family > 0 && !GeeFamily.Any(Points.ContainsKey)) Points["GEE 系"] = family;
+
         var order = Points.OrderByDescending(p => p.Value).ToList();
         int best = order.Count > 0 ? order[0].Value : 0, second = order.Count > 1 ? order[1].Value : 0;
-        // 只知道是哪一家
-        if (gom >= 3 && !Points.ContainsKey(OldGom) && Points.GetValueOrDefault(NewGom) <= gom + 1 && Clues.All(c => c.Engine != NewGom || c.Points == 1) && gom >= best - 1 && gom >= family)
-        {
-            bool sixty = Clues.Any(c => c.Engine == NewGom);
-            (Name, Sure, Title) = (sixty ? NewGom : "GOM", sixty ? Sureness.Likely : Sureness.Family, sixty ? "像新 GOM" : "是 GOM，新老分不清");
-            return;
-        }
-        if (best == 0 && family >= 2)
-        {
-            (Name, Sure, Title) = ("GEE 系", Sureness.Family, "是 GEE 这一系的（GEE、凌风、V8 都像），具体哪个认不准");
-            return;
-        }
-        if (best >= 5 && best - second >= 3) (Name, Sure, Title) = (order[0].Key, Sureness.Sure, "是" + Gap(order[0].Key) + order[0].Key);
-        else if (best >= 3 && best - second >= 2) (Name, Sure, Title) = (order[0].Key, Sureness.Likely, $"像{Gap(order[0].Key)}{order[0].Key}，把握不大");
-        else if (order.Count > 1 && best >= 3) (Sure, Title) = (Sureness.Unknown, $"认不准：{order[0].Key} 和 {order[1].Key} 的痕迹都有");
+        string first = order.Count > 0 ? order[0].Key : "";
+        if (best >= 2 && best - second >= 2 && first is ("GOM" or "GEE 系"))
+            (Name, Sure, Title) = first == "GEE 系" ? (first, Sureness.Family, "是 GEE 这一系的（GEE、凌风、V8 都像），具体哪个认不准")
+                : best < 3 ? ("", Sureness.Unknown, "认不准是哪个引擎")
+                : sixty ? (NewGom, Sureness.Likely, "像新 GOM，把握不大") : (first, Sureness.Family, "是 GOM，新老分不清");
+        else if (best >= 5 && best - second >= 3) (Name, Sure, Title) = (first, Sureness.Sure, "是" + Gap(first) + first);
+        else if (best >= 3 && best - second >= 2) (Name, Sure, Title) = (first, Sureness.Likely, $"像{Gap(first)}{first}，把握不大");
+        else if (order.Count > 1 && best >= 3) (Sure, Title) = (Sureness.Unknown, $"认不准：{first} 和 {order[1].Key} 的痕迹都有");
         else (Sure, Title) = (Sureness.Unknown, "认不准是哪个引擎");
 
         static string Gap(string name) => char.IsAscii(name[0]) ? " " : "";

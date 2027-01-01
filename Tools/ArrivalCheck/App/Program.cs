@@ -56,6 +56,8 @@ internal static class Program
         {
             // 命令行没有窗口，把原因写成文件，不能无声失败
             string folder = Directory.Exists(output) ? output : Path.GetDirectoryName(output) is { Length: > 0 } up && Directory.Exists(up) ? up : AppContext.BaseDirectory;
+            // 版本文件夹里一个字都不写
+            if (source.Length > 0 && Path.GetFullPath(folder).StartsWith(Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase)) folder = AppContext.BaseDirectory;
             File.WriteAllText(Path.Combine(folder, "清点出错.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\r\n{(error is UserException ? error.Message : error.ToString())}\r\n", new UTF8Encoding(true));
             return 2;
         }

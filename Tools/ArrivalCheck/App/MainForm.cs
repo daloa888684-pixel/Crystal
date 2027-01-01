@@ -176,7 +176,7 @@ internal sealed class MainForm : Form
         Show(title, a.Engine.Title + "　" + text, good ? Color.SeaGreen : Color.Firebrick);
         _list.BeginUpdate();
         foreach (var gap in a.Gaps.OrderByDescending(g => g.Must)) Row(gap.Must ? "必须补" : "最好补", "还缺", gap.What, gap.Must ? Color.Firebrick : Color.DarkGoldenrod);
-        foreach (var line in a.Server.Lines) Row(line.State switch { State.Good => "齐", State.Look => "看一眼", State.Bad => "缺", _ => "" }, line.What, line.Text, line.State == State.Bad ? Color.Firebrick : line.State == State.Look ? Color.DarkGoldenrod : Color.SeaGreen);
+        foreach (var line in a.Server.Lines) Row(line.Useless ? "用不了" : line.State switch { State.Good => "齐", State.Look => "看一眼", State.Bad => "缺", _ => "" }, line.What, line.Text, line.State == State.Bad ? Color.Firebrick : line.State == State.Look ? Color.DarkGoldenrod : Color.SeaGreen);
         if (a.Tenths >= 0) Row("", "脚本能搬", $"大约 {a.Tenths} 成", SystemColors.ControlText);
         foreach (var (format, _, how) in Patches.Formats)
             if (a.Patches.Of(format).ToList() is { Count: > 0 } some) Row("", "补丁 " + format, $"{some.Count:N0} 个，{Report.Bytes(some.Sum(p => Math.Max(0, p.File.Size)))}。{how}", SystemColors.ControlText);

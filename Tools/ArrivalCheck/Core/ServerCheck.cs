@@ -5,7 +5,11 @@ namespace ArrivalCheck;
 
 public enum State { Good, Look, Bad, Note }
 
-public sealed record Line(string What, State State, string Text);
+public sealed record Line(string What, State State, string Text)
+{
+    /// <summary>东西在，但是打不开、加了密或者是空的。</summary>
+    public bool Useless => State == State.Bad && Text.StartsWith('有') && !Text.Contains("少 ");
+}
 
 /// <summary>服务端这一半：脚本、数据库、地图、爆率、刷怪、商店。</summary>
 public sealed class ServerCheck
@@ -30,14 +34,25 @@ public sealed class ServerCheck
     public IReadOnlyList<string> Encrypted => Scan == null ? [] : Scan.Encrypted.Select(f => f.Name).ToList();
 
     private static readonly string[] Marks = ["Market_Def", "Npc_def", "MonItems", "QuestDiary", "MapQuest_def", "Robot_def", "MapInfo.txt", "MonGen.txt", "Merchant.txt"];
+    /// <summary>有文件，可是打不开看不懂的表。</summary>
+    public List<string> Unreadable { get; } = [];
+    public int TallMaps { get; private set; }
+    public List<string> BadMaps { get; } = [];
+    public int WantedMaps { get; private set; }
+    public int ServerMaps { get; private set; }
+    public bool HasProgram { get; }
+    /// <summary>另外还有几个像样的服务端，不是备份。</summary>
+    public List<string> Others { get; } = [];
     private readonly Inventory _all;
+    private readonly Secrets _secrets;
     private readonly Dictionary<string, Entry> _envir = new(StringComparer.OrdinalIgnoreCase);
 
-    public ServerCheck(Inventory all, Action<string> progress)
+    public ServerCheck(Inventory all, Action<string> progress, Secrets secrets)
     {
-        _all = all;
+        (_all, _secrets) = (all, secrets);
         Envir = FindEnvir();
-        if (!Found) return;
+        HasProgram = all.Files.Any(f => f.Ext == ".exe" && f.Name.Contains("M2", StringComparison.OrdinalIgnoreCase));
+        if (!Found) { Databases_(); Lines.Clear(); return; }
         string prefix = Envir + "/";
         foreach (var file in all.Files) if (Envir == "." || file.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) _envir.TryAdd(Envir == "." ? file.Path : file.Path[prefix.Length..], file);
         if (all.Real)
@@ -51,7 +66,11 @@ public sealed class ServerCheck
         progress("核对地图…");
         Maps_();
         Files_();
-        if (_spare.Count > 0) Lines.Add(new("别的 Envir", State.Note, $"还有 {_spare.Count} 个，多半是备份，没看：{string.Join("、", _spare.Take(3).Select(s => s.Replace('/', '\\')))}"));
+        Lines.Add(new("引擎程序", HasProgram ? State.Good : State.Look, HasProgram ? "有" : "没看到 M2Server.exe，想先看看原版长什么样就开不起来"));
+        if (Others.Count > 0) Lines.Add(new("别的服务端", State.Look, $"还有 {Others.Count} 个像样的，这次没看：{Show(Others)}。要看哪个，把那个文件夹单独拖进来"));
+        if (_spare.Count > 0) Lines.Add(new("备份的 Envir", State.Note, $"还有 {_spare.Count} 个，看名字是备份，或者只有零碎几个文件，没看：{Show(_spare)}"));
+
+        string Show(List<string> folders) => string.Join("、", folders.Take(3).Select(s => _secrets.Hide(s.Replace('/', '\\'))));
     }
 
     private readonly List<string> _spare = [];
@@ -69,13 +88,21 @@ public sealed class ServerCheck
             set.Add(name);
         }
         var order = score.Where(s => s.Value.Count >= (s.Key.EndsWith("Envir", StringComparison.OrdinalIgnoreCase) ? 1 : 3))
-            .OrderByDescending(s => s.Value.Count).ThenBy(s => s.Key.Count(c => c == '/')).Select(s => s.Key).ToList();
-        _spare.AddRange(order.Skip(1));
-        return order.FirstOrDefault("");
+            .Select(s => (Path: s.Key, Marks: s.Value.Count, Backup: Regex.IsMatch(s.Key, "备份|旧|副本|backup|(?<![a-z])(bak|old)(?![a-z])|- 复制", RegexOptions.IgnoreCase)))
+            // 名字像备份的排后面；旁边有 Map 或者引擎程序的，是真在用的那个；再看东西齐不齐、层数浅不浅
+            .OrderByDescending(s => !s.Backup && s.Marks >= 3).ThenByDescending(s => Beside(s.Path)).ThenByDescending(s => s.Marks).ThenBy(s => s.Path.Count(c => c == '/')).ToList();
+        foreach (var rest in order.Skip(1)) (rest.Backup || rest.Marks < 5 ? _spare : Others).Add(rest.Path);
+        return order.Count > 0 ? order[0].Path : "";
+
+        bool Beside(string path)
+        {
+            string up = path.Contains('/') ? path[..path.LastIndexOf('/')] + "/" : "";
+            return _all.Folders.Contains(up + "Map") || _all.Files.Any(f => f.Ext == ".exe" && f.Path.StartsWith(up + "M2", StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     private Entry? Own(string name) => _envir.GetValueOrDefault(name);
-    private int CountIn(string folder, string ext = ".txt") => _envir.Count(f => f.Key.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase) && f.Value.Ext == ext);
+    private int CountIn(string folder, string ext = ".txt") => _envir.Count(f => f.Key.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase) && f.Value.Ext == ext && f.Value.Size != 0);
     private TextFile? Read(string name) => _all.Real && Own(name) is { } file ? TextFile.Read(file.Full!, name) : null;
 
     private void Add(string key, string what, State state, string text) { if (state is State.Good or State.Look) _have.Add(key); Lines.Add(new(what, state, text)); }
@@ -88,7 +115,7 @@ public sealed class ServerCheck
         int npc = CountIn("Market_Def"), manager = CountIn("Npc_def"), diary = CountIn("QuestDiary"), drops = CountIn("MonItems");
         LuaScripts = _envir.Values.Count(f => f.Ext == ".lua");
         if (npc + manager > 0) Add("脚本", "NPC 脚本", State.Good, $"{npc + manager:N0} 个");
-        else Add("脚本", "NPC 脚本", LuaScripts > 0 ? State.Look : State.Bad, LuaScripts > 0 ? "没有 txt 脚本，只有 Lua 的" : "Market_Def 是空的，或者没有");
+        else Add("脚本", "NPC 脚本", LuaScripts > 0 ? State.Look : State.Bad, LuaScripts > 0 ? "没有 txt 脚本，只有 Lua 的" : "没有，或者全是空文件");
         Whole("QFunction", "Market_Def/QFunction-0.txt", "触发脚本 QFunction", "杀怪、双击物品、点按钮这些都在里面");
         Whole("QManage", "MapQuest_def/QManage.txt", "登录脚本 QManage", "上线、定时器在里面");
         Add("QuestDiary", "公用脚本 QuestDiary", diary > 0 ? State.Good : State.Look, diary > 0 ? $"{diary:N0} 个" : "没有，脚本里要是调用了就会断");
@@ -99,14 +126,14 @@ public sealed class ServerCheck
         Table("Merchant", "Merchant.txt", "NPC 表 Merchant", l => !TextFile.Skip(l), "个 NPC", tables ? "cfg_npclist" : null);
         int monsters = Scan?.Database.Monsters.Count ?? 0;
         Add("爆率", "爆率 MonItems", drops == 0 ? State.Bad : monsters > 20 && drops * 5 < monsters ? State.Look : State.Good,
-            drops == 0 ? "一个都没有，怪不掉东西" : $"{drops:N0} 个怪有爆率" + (monsters > 0 ? $"，数据库里一共 {monsters:N0} 个怪" : ""));
+            drops == 0 ? "没有，或者全是空文件，怪不掉东西" : $"{drops:N0} 个怪有爆率" + (monsters > 0 ? $"，数据库里一共 {monsters:N0} 个怪" : ""));
         if (Own("MiniMap.txt") != null) Add("小地图", "小地图表 MiniMap", State.Good, "有");
         else Add("小地图", "小地图表 MiniMap", State.Look, "没有，地图右上角会没图");
         Shops();
 
         void Whole(string key, string file, string what, string why)
         {
-            if (Own(file) == null) { Add(key, what, tables || LuaScripts > 0 ? State.Look : State.Bad, $"没有。{why}"); return; }
+            if (Own(file) is not { Size: not 0 }) { Add(key, what, tables || LuaScripts > 0 ? State.Look : State.Bad, $"没有。{why}"); return; }
             bool locked = Encrypted.Any(e => e.Equals(file, StringComparison.OrdinalIgnoreCase));
             Lines.Add(new(what, locked ? State.Bad : State.Good, locked ? $"有，但是加密了，看不了也改不了。{why}" : "有"));
             _have.Add(key);
@@ -121,7 +148,7 @@ public sealed class ServerCheck
                 return;
             }
             if (Read(file) is not { } text) { Add(key, what, State.Good, "清单里有"); return; }
-            if (text.State != FileState.Normal) { Lines.Add(new(what, State.Bad, "有，但是读不了：" + text.Reason)); _have.Add(key); return; }
+            if (text.State != FileState.Normal) { Lines.Add(new(what, State.Bad, "有，但是读不了：" + text.Reason)); _have.Add(key); Unreadable.Add(file); return; }
             int count = text.Lines.Count(row);
             if (count + more > 0) Add(key, what, State.Good, $"{count:N0} {unit}" + (more > 0 ? $"，另外还有 {more} 个分文件" : ""));
             else Lines.Add(new(what, State.Bad, $"有这个文件，但是空的（{own.Size} 字节）"));
@@ -153,9 +180,9 @@ public sealed class ServerCheck
 
     private static string TableName(string name)
     {
-        name = name.ToLowerInvariant();
-        return name.Contains("stditem") || name.Contains("cfg_item") || name.Contains("cfg_equip") || name.Contains("物品") ? "物品"
-            : name.Contains("monster") || name.Contains("怪物") ? "怪物" : name.Contains("magic") && !name.Contains("info") && !name.Contains("custom") || name.Contains("技能") ? "技能" : "";
+        // “物品说明”“怪物爆率表”这种不是数据表
+        var match = Regex.Match(name, @"^(?:tbl_?|t_|db_)?(?:(?<i>cfg_item|cfg_equip|stditems?|(?:物品|装备)(?:数据)?(?:库|表)?)|(?<m>cfg_monster|monsters?|怪物(?:数据)?(?:库|表)?)|(?<s>cfg_magic|magics?|(?:技能|魔法)(?:数据)?(?:库|表)?))(?:[\s_\-.(（]?(?:\d.*|bak|备份|副本|新|旧|old|new))?$", RegexOptions.IgnoreCase);
+        return match.Groups["i"].Success ? "物品" : match.Groups["m"].Success ? "怪物" : match.Groups["s"].Success ? "技能" : "";
     }
 
     private void Databases_()
@@ -164,7 +191,8 @@ public sealed class ServerCheck
         {
             // 配置器里的 UI.db、Mir.db 是界面，不是数据库
             string about = TableName(file.Stem);
-            bool container = file.Ext is ".mdb" or ".accdb" || Regex.IsMatch(file.Name, @"^(GEEM2|ApexM2|HeroDB|MirDB|Mir2|Data|GameData)\.(db|sqlite|db3)$", RegexOptions.IgnoreCase);
+            bool container = Regex.IsMatch(file.Name, @"^(GEEM2|ApexM2|ETM2|HeroDB|MirDB|Mir2|Mud2|GameDB|GameData)\.(db|sqlite|db3|mdb|accdb)$", RegexOptions.IgnoreCase);
+            if (file.Size == 0) { if (container || about.Length > 0) Databases.Add((about.Length > 0 ? about : "整套", file.Path, Format(file), 0, "是空文件")); continue; }
             if (file.Ext == ".csv" && about.Length == 0 || file.Ext is ".xls" or ".xlsx" && about.Length == 0) continue;
             if (!_all.Real)
             {
@@ -172,7 +200,7 @@ public sealed class ServerCheck
                 else if (about.Length > 0) { Databases.Add((about, file.Path, Format(file), -1, "")); Mark(about); }
                 continue;
             }
-            if (!container && about.Length == 0 && !(file.Ext is ".db" or ".sqlite" or ".db3" && Sqlite(file))) continue;
+            if (!container && about.Length == 0 && file.Ext is not (".mdb" or ".accdb") && !(file.Ext is ".db" or ".sqlite" or ".db3" && Sqlite(file))) continue;
             try { ReadDatabase(file, about); }
             catch (Exception error) when (error is UserException or IOException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException or FormatException or OverflowException)
             {
@@ -182,8 +210,14 @@ public sealed class ServerCheck
         string lacking = string.Join("、", new[] { (Items, "物品"), (Monsters, "怪物"), (Magics, "技能") }.Where(t => !t.Item1).Select(t => t.Item2));
         var good = Databases.Where(d => d.Trouble.Length == 0).ToList();
         if (Databases.Count == 0) Lines.Add(new("数据库", State.Bad, "没找到。物品、怪物、技能三张表都要有"));
-        else if (lacking.Length == 0) Add("数据库", "数据库", State.Good, string.Join("、", good.Select(d => d.Format).Distinct()) + (_all.Real ? "，" + string.Join("、", new[] { "物品", "怪物", "技能" }.Select(t => $"{t} {good.Where(d => d.Table == t && d.Rows >= 0).Select(d => d.Rows).DefaultIfEmpty(-1).Max()}").Where(t => !t.EndsWith("-1"))) : ""));
-        else Lines.Add(new("数据库", State.Bad, $"缺 {lacking}" + (Databases.FirstOrDefault(d => d.Trouble.Length > 0) is { File: not null } bad ? $"。{bad.File}：{bad.Trouble}" : "")));
+        else if (lacking.Length == 0) Add("数据库", "数据库", State.Good, string.Join("、", good.Select(d => d.Format).Distinct()) + Rows(good));
+        else Lines.Add(new("数据库", State.Bad, $"缺 {lacking}" + (Databases.FirstOrDefault(d => d.Trouble.Length > 0) is { File: not null } bad ? $"。{_secrets.Hide(bad.File)}：{bad.Trouble}" : "")));
+    }
+
+    private static string Rows(List<(string Table, string File, string Format, int Rows, string Trouble)> good)
+    {
+        var rows = new[] { "物品", "怪物", "技能" }.Select(t => (t, good.Where(d => d.Table == t).Select(d => d.Rows).DefaultIfEmpty(-1).Max())).Where(t => t.Item2 >= 0).Select(t => $"{t.t} {t.Item2}").ToList();
+        return rows.Count > 0 ? "，" + string.Join("、", rows) : good.Any(d => d.Format == "Excel") ? "，里面的内容这个工具不读" : "";
     }
 
     private static bool Sqlite(Entry file)
@@ -208,7 +242,7 @@ public sealed class ServerCheck
         }
         else if (format == "Access") tables.AddRange(new AccessFile(file.Full!).ReadTables(t => TableName(t).Length > 0).Select(t => (t.Name, t.Rows.Count)));
         else tables.Add((file.Stem, (format == "CSV" ? TextTable.Read(file.Full!) : ParadoxFile.Read(file.Full!)).Rows.Count));
-        if (tables.Count == 0 && (about.Length > 0 || format == "Access")) Databases.Add((about.Length > 0 ? about : "整套", file.Path, format, -1, "能打开，但里面没有物品、怪物、技能表"));
+        if (tables.Count == 0 && about.Length > 0) Databases.Add((about.Length > 0 ? about : "整套", file.Path, format, -1, "能打开，但里面没有物品、怪物、技能表"));
         foreach (var group in tables.GroupBy(t => TableName(t.Name)))
         {
             int rows = group.Max(t => t.Rows);
@@ -226,6 +260,7 @@ public sealed class ServerCheck
         var files = _all.Files.Where(f => f.Ext == ".map").GroupBy(f => f.Stem, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(f => f.Path.StartsWith(server, StringComparison.OrdinalIgnoreCase)).First(), StringComparer.OrdinalIgnoreCase);
         MapCount = files.Count;
+        ServerMaps = _all.Files.Count(f => f.Ext == ".map" && f.Path.StartsWith(server, StringComparison.OrdinalIgnoreCase));
         var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (Read("MapInfo.txt") is { State: FileState.Normal } table)
             foreach (string line in table.Lines)
@@ -233,13 +268,14 @@ public sealed class ServerCheck
                 if (Regex.Match(line, @"^\s*\[\s*(?<id>[^\s\]|]+)(?:\|(?<file>[^\s\]|]+))?") is { Success: true } m) wanted.Add((m.Groups["file"].Success ? m.Groups["file"] : m.Groups["id"]).Value);
         if (!_all.Real) { Add("地图", "地图文件", files.Count > 0 ? State.Good : State.Bad, files.Count > 0 ? $"清单里有 {files.Count:N0} 个" : "清单里一个 .map 都没有"); return; }
         AbsentMaps.AddRange(wanted.Where(w => !files.ContainsKey(w)).Order(StringComparer.OrdinalIgnoreCase));
-        int tall = 0;
-        foreach (string id in wanted.Where(files.ContainsKey))
-            switch (Odd(files[id])) { case null: break; case "高清": tall++; break; case var why: OddMaps.Add($"{files[id].Name}（{why}）"); break; }
-        if (tall > 0) OddMaps.Insert(0, $"{tall} 张是高清地图（每格 38 字节），雄哥引擎现在读不了");
+        WantedMaps = wanted.Count;
+        foreach (string id in wanted.Where(files.ContainsKey).Order(StringComparer.OrdinalIgnoreCase))
+            switch (Odd(files[id])) { case null: break; case "高清": TallMaps++; break; case var why: BadMaps.Add(files[id].Name); OddMaps.Add($"{files[id].Name}（{why}）"); break; }
+        if (TallMaps > 0) OddMaps.Insert(0, $"{TallMaps} 张是高清地图（每格 38 字节），雄哥引擎现在读不了");
         if (files.Count == 0) Lines.Add(new("地图文件", State.Bad, "一个 .map 都没有"));
         else if (AbsentMaps.Count > 0) { Lines.Add(new("地图文件", AbsentMaps.Count * 10 > wanted.Count ? State.Bad : State.Look, $"有 {files.Count:N0} 个。地图表里写的 {wanted.Count:N0} 张图，少 {AbsentMaps.Count:N0} 张：{string.Join("、", AbsentMaps.Take(10))}{(AbsentMaps.Count > 10 ? "…" : "")}")); _have.Add("地图"); }
         else Add("地图", "地图文件", State.Good, $"有 {files.Count:N0} 个" + (wanted.Count > 0 ? $"，地图表里写的 {wanted.Count:N0} 张都在" : ""));
+        if (files.Count > 0 && ServerMaps == 0) Lines.Add(new("地图在哪", State.Look, $"服务端自己没有 Map 文件夹，这些是在 {_secrets.Hide(files.Values.First().Folder.Replace('/', '\\'))} 里找到的。搬的时候拿那里的"));
         if (OddMaps.Count > 0) Lines.Add(new("地图格式", State.Look, string.Join("；", OddMaps.Take(6)) + (OddMaps.Count > 6 ? $"；一共 {OddMaps.Count} 条" : "")));
     }
 
