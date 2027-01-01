@@ -311,6 +311,67 @@ internal static class CommunityLayoutChecks
             "错误应写文件、行号和原因，空页和末页不能误报");
     }
 
+    // 搬别的版本的整套界面（尺寸=随图）：藏窗口时里面摆错不闪退；跟东西和钱有关的按钮重叠照样退回自带
+    private static void CheckMovedSkin(string root)
+    {
+        string skin = Path.Combine(root, "界面", "随图"), folder = Directory.CreateDirectory(Path.Combine(skin, "布局")).FullName;
+        File.WriteAllText(Path.Combine(skin, "图号对照.txt"), "尺寸=随图\n");
+        LayoutStore.PatchDirectory = Path.Combine(root, "藏窗口");
+        string plain = Directory.CreateDirectory(Path.Combine(LayoutStore.PatchDirectory, LayoutStore.DirectoryName)).FullName;
+        static void Put(string where, string name, string text) => File.WriteAllText(Path.Combine(where, name + ".txt"), text);
+
+        const string hide = "[常规/窗口]\n显示=否\n";
+        foreach (bool moved in new[] { false, true })
+        {
+            InterfaceImages.SelectForLogin(moved ? "随图" : "自带");
+            Check((InterfaceImages.Current?.AnySize == true) == moved, "随图套没选上");
+            string where = moved ? folder : plain;
+            foreach (string wrong in new[] { "[常规/SendButton]\n位置=900,900\n", "大小=3000,3000\n", "[常规/SendButton]\n位置=900,900\n[常规/CancelButton]\n大小=800,800\n" })
+            {
+                Put(where, "MailComposeLetterDialog", hide + wrong);
+                using var write = GameScene.Scene.MailComposeLetterDialog = new MailComposeLetterDialog();
+                for (int i = 0; i < 2; i++)
+                {
+                    write.Visible = true;
+                    Check(!write.Visible, "藏掉的写信窗口又露出来了");
+                    write.Visible = false;
+                }
+                // 改成只有摆错、不藏：照规矩报错，窗口要看得见
+                Put(where, "MailComposeLetterDialog", "[常规/窗口]\n" + (wrong[0] == '[' ? "" : wrong) + (wrong[0] == '[' ? wrong : "") + "; 改过");
+                write.Visible = true;
+                LayoutStore.Reapply(write);
+                Check(write.Visible && write.Size.Width < 3000, "去掉隐藏后写信窗口要打得开");
+                write.Visible = false;
+                Put(where, "MailComposeLetterDialog", hide + wrong + "; 再藏");
+                write.Visible = true;
+                LayoutStore.Reapply(write);
+                Check(!write.Visible, "边改边看时也能藏");
+            }
+        }
+
+        // 交易、回收：叠住就退回自带。别的窗口摆到外面仍然照摆
+        Put(folder, "TradeDialog", "[未锁定/Grid[1]]\n位置=10,39\n[未锁定/CloseButton]\n位置=100,2");
+        using var trade = new TradeDialog();
+        Check(trade.Grid[1].Location == new Point(10, 72) && trade.Grid[0].Location == new Point(10, 39), "随图时交易格重叠也要退回自带");
+        Put(folder, "TradeDialog", "[未锁定/Grid[0]]\n位置=135,120\n大小=48,25");
+        trade.ChangeLockState(false);
+        Check(trade.Grid[0].Location == new Point(10, 39) && trade.Grid[0].Size == new Size(36, 32), "随图时物品格不能遮住确认");
+        using (var first = new RecycleDialog())
+        {
+            var (save, recycle) = (Field<MirControl>(first, "SaveButton"), Field<MirControl>(first, "RecycleButton"));
+            var own = (save.Location, recycle.Location);
+            Check(!new Rectangle(save.Location, save.Size).IntersectsWith(new Rectangle(recycle.Location, recycle.Size)), "自带的回收按钮不重叠");
+            Put(folder, "RecycleDialog", $"[常规/SaveButton]\n位置={recycle.Location.X + 5},{recycle.Location.Y}");
+            using var covered = new RecycleDialog();
+            Check((Field<MirControl>(covered, "SaveButton").Location, Field<MirControl>(covered, "RecycleButton").Location) == own, "随图时保存盖住回收要退回自带");
+        }
+        Put(folder, "GroupDialog", "[常规/CloseButton]\n位置=900,4");
+        using var group = new GroupDialog();
+        Check(Field<MirControl>(group, "CloseButton").Location == new Point(900, 4), "随图时别的窗口摆到外面仍照摆");
+        InterfaceImages.SelectForLogin("自带");
+        InterfaceImages.RestorePreview();
+    }
+
     public static void Run(string root)
     {
         string previous = Directory.GetCurrentDirectory();
@@ -356,6 +417,7 @@ internal static class CommunityLayoutChecks
                     "内置排列导出后不能完整读取");
             }
             CheckOverrides(root);
+            CheckMovedSkin(root);
             CommunityImageChecks.Run(root);
             Console.WriteLine($"九类窗口四档分辨率通过，逐控件比对 {total} 项，16 个窗口换位、切换及错误回退通过");
         }

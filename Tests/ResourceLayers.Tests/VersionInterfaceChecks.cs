@@ -224,7 +224,23 @@ internal static class VersionInterfaceChecks
         InterfaceImages.SelectForLogin("自带");
         InterfaceImages.SelectForLogin("搬来的");
 
+        // 没有布局文件时，对话滑块和原来一个像素不差
+        using (var talk = scene.NPCDialog = new NPCDialog())
+        {
+            foreach (int count in new[] { 9, 20, 60 })
+            {
+                talk.NewText(Enumerable.Range(1, count).Select(i => "第" + i + "行").ToList());
+                int pages = count - talk.MaximumLines;
+                for (int index = 0; index <= pages; index++)
+                {
+                    Check(talk.PositionBar.Location == new Point(417, Math.Clamp(48 + index * (108 / pages), 47, 155)), $"{count} 行第 {index} 格滑块 {talk.PositionBar.Location}");
+                    talk.DownButton.InvokeMouseClick(null);
+                }
+            }
+        }
+
         // 对话：脚本自定面板的行数听脚本的；搬来的花边不留在自定面板上
+        LayoutStore.Forget();
         Put("NPCDialog", "[所有状态/正文区]\n位置=10,40\n大小=300,54\n[所有状态/+花边]\n类型=图\n图=ui_n,7\n");
         using (var talk = scene.NPCDialog = new NPCDialog())
         {

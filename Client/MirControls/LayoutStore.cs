@@ -126,13 +126,27 @@ namespace Client.MirControls
         internal static void Clear(MirControl window)
         {
             Restore(window);
-            window.LayoutHidden = window.LayoutTouched = false;
+            SetHidden(window, false);
+            window.LayoutTouched = false;
             LayoutPieces.Arrange(window, [], null, null);
+        }
+
+        private static MirControl _hiding;
+
+        /// <summary>藏和放都会让窗口以为自己刚打开，又来重套一遍。这一下不理它，不然会来回转到闪退。</summary>
+        private static void SetHidden(MirControl window, bool hidden)
+        {
+            if (window.LayoutHidden == hidden) return;
+            var outer = _hiding;
+            _hiding = window;
+            try { window.LayoutHidden = hidden; }
+            finally { _hiding = outer; }
         }
 
         /// <summary>把上次 Apply 改过的控件放回去。</summary>
         public static void Restore(MirControl window)
         {
+            if (_hiding == window) return;
             if (!Changes.TryGetValue(window, out var changes)) return;
             for (int i = changes.Count - 1; i >= 0; i--) changes[i]();
             changes.Clear();
@@ -145,6 +159,7 @@ namespace Client.MirControls
         /// </summary>
         public static int Apply(MirControl window, string name, string state, int pageCells, params string[] codeImages)
         {
+            if (_hiding == window) return 0;
             var cached = Open(name, out string path);
             Last.AddOrUpdate(window, new Call(name, state, pageCells, codeImages));
             if (cached?.File == null)
@@ -165,7 +180,7 @@ namespace Client.MirControls
             string prefix = state + "/";
             LayoutSection Setting(string target) => cached.File.Find(prefix + target) ?? cached.File.Find(AnyState + target);
             // 整个窗口不要，比如别人的版本没有频道条。场景本身不能关
-            if (window is not MirScene) window.LayoutHidden = Setting("窗口")?.Look.Hidden == true;
+            if (window is not MirScene) SetHidden(window, Setting("窗口")?.Look.Hidden == true);
             Dictionary<string, MirControl> controls = null;
             var pieces = new List<(string Name, LayoutSection Section)>();
             // 每种状态都一样的先摆，单写了这个状态的后摆，后摆的算数
@@ -256,7 +271,8 @@ namespace Client.MirControls
                         if (Rejected(section, $"「{target}」超出屏幕", location: section.Location.HasValue)) return 0;
                 }
             }
-            if (panel && applied > 0)
+            // 整个窗口都不显示，里面摆得对不对就不用查了
+            if (panel && applied > 0 && !window.LayoutHidden)
             {
                 var frame = Setting("窗口");
                 var area = new Rectangle(Point.Empty, window.Size);
@@ -289,7 +305,8 @@ namespace Client.MirControls
                             if ((setting != null || previous.Setting != null) && cell.IntersectsWith(previous.Area))
                             {
                                 var line = setting ?? previous.Setting;
-                                if (Rejected(line, $"「{target}」与「{previous.Name}」重叠", location: true, line: line.GridStepLine)) return 0;
+                                // 交易、回收、商城、信件这些点错了会丢东西，随图也不放宽
+                                if (Rejected(line, $"「{target}」与「{previous.Name}」重叠", location: true, line: line.GridStepLine, strict: true)) return 0;
                             }
                         }
                         taken.Add((target, cell, setting));
@@ -380,12 +397,12 @@ namespace Client.MirControls
                 return null;
             }
 
-            bool Rejected(LayoutSection section, string reason, bool location = false, int line = 0)
+            bool Rejected(LayoutSection section, string reason, bool location = false, int line = 0, bool strict = false)
             {
                 if (line == 0)
                     line = location && section?.LocationLine > 0 ? section.LocationLine : section?.SizeLine > 0 ? section.SizeLine :
                         section?.ImageLine > 0 ? section.ImageLine : section?.Line ?? 0;
-                if (keep)
+                if (keep && !strict)
                 {
                     Problem(line, $"「{state}」{reason}，照样摆上了；不要它就写 显示=否");
                     return false;

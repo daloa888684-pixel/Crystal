@@ -56,8 +56,13 @@ internal static class LayoutPieces
         if (look.FontName != null)
         {
             var old = label.Font;
-            label.Font = new Font(look.FontName, look.FontSize, look.Bold ? FontStyle.Bold : FontStyle.Regular);
-            changes.Add(() => label.Font = old);
+            try
+            {
+                label.Font = new Font(look.FontName, look.FontSize, look.Bold ? FontStyle.Bold : FontStyle.Regular);
+                changes.Add(() => label.Font = old);
+            }
+            // 有的字体只有粗体，要平常的会报错
+            catch (ArgumentException) { problem(look.Line, $"「{look.FontName}」这个字体没有{(look.Bold ? "粗体" : "平常体")}，这一项用原来的字体"); }
         }
         if (look.OutLine is { } outline)
         {

@@ -271,7 +271,7 @@ namespace Client.MirScenes.Dialogs
             int pages = CurrentLines.Count - MaximumLines;
             if (pages > 0)
             {
-                _index = (int)((y - top) * (long)pages / travel);
+                _index = (y - top) / Math.Max(1, travel / pages);
                 NewText(CurrentLines, false);
             }
 
@@ -283,7 +283,7 @@ namespace Client.MirScenes.Dialogs
             if (CurrentLines.Count <= MaximumLines) return;
 
             var (x, top, travel) = SliderTrack();
-            int y = top + (int)(_index * (long)travel / (CurrentLines.Count - MaximumLines));
+            int y = top + 1 + _index * (travel / (CurrentLines.Count - MaximumLines));
 
             PositionBar.Location = new Point(x, Math.Clamp(y, top, top + travel));
         }
@@ -472,8 +472,8 @@ namespace Client.MirScenes.Dialogs
             // 脚本自定义面板和大选项页按内容算大小，不能再套普通对话框。
             if (!HasLayout && BigButtons.Count == 0)
                 {
-                LayoutStore.Apply(this, nameof(NPCDialog), lines.Count > MaximumLines ? "长页" : "短页", 0);
-                if (!PositionBar.Moving) UpdatePositionBar();
+                // 布局文件挪了上下按钮，滑块跟过去；没有文件时和原来一样，不多动它
+                if (LayoutStore.Apply(this, nameof(NPCDialog), lines.Count > MaximumLines ? "长页" : "短页", 0) > 0 && !PositionBar.Moving) UpdatePositionBar();
             }
             else LayoutStore.Clear(this);
         }
