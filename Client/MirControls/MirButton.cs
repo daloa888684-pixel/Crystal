@@ -67,6 +67,7 @@ namespace Client.MirControls
 
         #region Label
         protected MirLabel _label;
+        internal MirLabel TextLabel => _label;
         #endregion
 
         #region CenterText

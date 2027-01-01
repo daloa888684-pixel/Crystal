@@ -393,6 +393,8 @@ namespace Client
             for (int i = 0; i < MirAnimatedButton.Animations.Count; i++)
                 MirAnimatedButton.Animations[i].UpdateOffSet();
 
+            LayoutPieces.Process();
+
             CreateHintLabel();
 
             if (Settings.DebugMode)

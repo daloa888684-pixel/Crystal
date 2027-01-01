@@ -494,6 +494,8 @@ namespace Client.MirGraphics
         // 合图库视图只借用源库。换算与回退放在 Resolve，测量、绘制和命中使用同一帧。
         private readonly MLibrary _source, _fallback;
         private readonly Func<int, int> _number;
+        // 界面套自带的图库，编号和买来的版本一样，不走引擎图库的换号和回退。
+        private readonly IFrameSource _frames;
         internal bool Mapped => _source != null;
 
         internal bool HasOriginal
@@ -512,10 +514,13 @@ namespace Client.MirGraphics
             _fallback = fallback;
         }
 
+        internal MLibrary(IFrameSource frames) => _frames = frames;
+
         public FrameSet Frames
         {
             get
             {
+                if (_frames != null) return null;
                 if (Mapped) return _fallback?.Frames;
                 Initialize();
                 return _layers.Frames;
@@ -533,7 +538,7 @@ namespace Client.MirGraphics
 
         public void Initialize()
         {
-            if (Mapped || _layers != null) return;
+            if (Mapped || _frames != null || _layers != null) return;
             lock (_initializeLock)
             {
                 if (_layers != null) return;
@@ -550,11 +555,13 @@ namespace Client.MirGraphics
                 if (_route == null && _layers != null) Bound.Remove(this);
                 _layers?.Dispose();
                 _layers = null;
+                _frames?.Dispose();
             }
         }
 
         internal MImage Resolve(int index, bool pixels, out ImageData data)
         {
+            if (_frames != null) return _frames.Read(index, pixels, out data);
             if (IconName != null && ShandaLooks.IsOriginal(index) && Settings.Originals is { } originals)
             {
                 // 整卷不可用时按关闭开关的路径取引擎图。卷内缺帧仍留空，避免串图。
@@ -574,7 +581,7 @@ namespace Client.MirGraphics
             return _layers.Resolve(index, pixels, out data);
         }
 
-        private MImage Prepare(int index)
+        internal MImage Prepare(int index)
         {
             var image = Resolve(index, true, out var data);
             if (image == null || image.Width == 0 || image.Height == 0) return null;

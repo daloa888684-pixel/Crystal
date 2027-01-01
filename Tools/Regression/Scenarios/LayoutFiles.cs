@@ -28,7 +28,7 @@ internal static partial class Scenarios
         Check.That(good.Find("没有") == null, "没写的段应为空");
 
         var bad = Read("乱写\n[甲]\n位置=六,7\n大小=-3,5\n图=Title\n颜色=红\n这一行没等号\n位置=1,1\n[乙\n位置=5,5\n" +
-            "[丙]\n起点=9,37\n每行=0\n[丁]\n位置=60,212\n[丁]\n位置=1,1\n[戊]\n位置=99999,1\n图=Title,-1\n页数=3");
+            "[丙]\n起点=9,37\n每行=0\n[丁]\n位置=60,212\n[丁]\n位置=1,1\n[戊]\n位置=99999,1\n图=Title,-2\n页数=3");
         Check.That(problems.Select(p => p.Line).SequenceEqual([1, 3, 4, 5, 6, 7, 8, 9, 13, 16, 19, 20, 21, 12]),
             "报错的行号不对：" + string.Join(",", problems.Select(p => p.Line)));
         Check.That(problems.All(p => p.Text.Any(c => c > 0x4E00)), "报错必须是中文");

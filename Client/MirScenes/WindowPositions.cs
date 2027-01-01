@@ -141,6 +141,14 @@ internal sealed class WindowPositions
             window.Location = Inside(window, saved);
     }
 
+    /// <summary>布局文件把窗口停靠好了：以后「恢复默认」回到这里，玩家自己拖过的仍以拖过的为准。</summary>
+    internal void Docked(MirControl window)
+    {
+        if (!_entries.TryGetValue(window, out var entry)) return;
+        entry.Original = window.Location;
+        Restore(window);
+    }
+
     internal void PlaceNpc(NPCDialog window, Point original)
     {
         if (!window.Movable || !_entries.TryGetValue(window, out var entry)) return;

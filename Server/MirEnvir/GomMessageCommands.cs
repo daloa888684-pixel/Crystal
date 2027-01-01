@@ -15,6 +15,8 @@ namespace Server.MirEnvir
         {
             public bool FilterGlobal;
             public readonly HashSet<(GomPanel, byte)> VisibleButtons = new();
+            // 脚本明说要藏的，布局文件里画了也不算数
+            public readonly HashSet<(GomPanel, byte)> HiddenButtons = new();
             public long NextClick;
         }
 
@@ -186,8 +188,16 @@ namespace Server.MirEnvir
             }
 
             PlayerOptions options = Options.GetOrCreateValue(player);
-            if (visible) options.VisibleButtons.Add((panel, slot));
-            else options.VisibleButtons.Remove((panel, slot));
+            if (visible)
+            {
+                options.VisibleButtons.Add((panel, slot));
+                options.HiddenButtons.Remove((panel, slot));
+            }
+            else
+            {
+                options.VisibleButtons.Remove((panel, slot));
+                options.HiddenButtons.Add((panel, slot));
+            }
             player.Enqueue(new S.GomClientAction
             {
                 Kind = GomClientActionKind.PanelButton,
@@ -202,13 +212,15 @@ namespace Server.MirEnvir
 
         public static void Click(PlayerObject player, C.GomPanelButtonClick packet)
         {
-            if (player.Node == null || player.Dead || !Options.TryGetValue(player, out PlayerOptions options) ||
-                !options.VisibleButtons.Contains((packet.Panel, packet.Slot)) || Envir.Main.Time < options.NextClick) return;
+            if (player.Node == null || player.Dead) return;
+            PlayerOptions options = Options.GetOrCreateValue(player);
+            var button = (packet.Panel, packet.Slot);
+            if (Envir.Main.Time < options.NextClick || !options.VisibleButtons.Contains(button) &&
+                (options.HiddenButtons.Contains(button) || !LayoutButtonConfig.IsOpen(packet.Panel, packet.Slot))) return;
             options.NextClick = Envir.Main.Time + MainButtons.ClickCooldown;
 
             NPCScript script = Envir.Main.DefaultNPC;
-            string prefix = packet.Panel == GomPanel.Equipment ? "ItemEquipButtonClick" : "ItemBagButtonClick";
-            string page = $"[@{prefix}{packet.Slot}]";
+            string page = $"[@{(packet.Panel == GomPanel.Equipment ? "ItemEquipButtonClick" + packet.Slot : LayoutButtonConfig.PageName(packet.Panel, packet.Slot))}]";
             if (script == null || !script.NPCPages.Any(p => string.Equals(p.Key, page, StringComparison.OrdinalIgnoreCase)))
                 return;
 

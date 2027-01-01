@@ -19,6 +19,8 @@ public sealed class LayoutSection
     public Size GridStep { get; internal set; }
     public int GridColumns { get; internal set; }
     public int? Pages { get; internal set; }
+    /// <summary>隐藏、颜色、停靠和另外加的部件这些项。没写就都是空。</summary>
+    public LayoutLook Look { get; } = new();
 
     public Point GridCell(int index) => new(GridOrigin!.Value.X + index % GridColumns * GridStep.Width,
         GridOrigin.Value.Y + index / GridColumns * GridStep.Height);
@@ -114,7 +116,8 @@ public sealed class LayoutFile
                 continue;
             }
 
-            string key = row[..split].Trim(), value = row[(split + 1)..].Trim().Replace('，', ',');
+            string key = row[..split].Trim(), value = row[(split + 1)..].Trim();
+            if (!LayoutLook.KeepsText(key)) value = value.Replace('，', ',');
             if (!seen.TryAdd(key, number))
             {
                 Report(number, $"「{key}」在这一段写了两遍，用前面那个");
@@ -156,8 +159,8 @@ public sealed class LayoutFile
                 var images = new int[parts.Length - 1];
                 bool valid = parts.Length is >= 2 and <= 5 && parts[0].Trim().Length > 0;
                 for (int i = 0; valid && i < images.Length; i++)
-                    valid = int.TryParse(parts[i + 1], out images[i]) && images[i] is >= 0 and <= MaximumImage;
-                if (!valid) return "图要写成 图库,普通 或 图库,普通,悬停,按下,禁用，这一项用内置的";
+                    valid = int.TryParse(parts[i + 1], out images[i]) && images[i] is >= -1 and <= MaximumImage;
+                if (!valid) return "图要写成 图库,普通 或 图库,普通,悬停,按下,禁用，没有图的状态写 -1，这一项用内置的";
                 section.Library = parts[0].Trim();
                 section.Images = images;
                 section.ImageLine = line;
@@ -181,7 +184,8 @@ public sealed class LayoutFile
                 section.Pages = value[0] - '0';
                 return null;
             default:
-                return $"不认识「{key}」，跳过";
+                string problem = section.Look.Set(key, value, line, out bool handled);
+                return handled ? problem : $"不认识「{key}」，跳过";
         }
     }
 

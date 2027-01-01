@@ -732,6 +732,19 @@ namespace Client.MirScenes.Dialogs
             PositionBar.OnMoving += PositionBar_OnMoving;
             if (LayoutStore.Apply(this, nameof(ChatDialog), "四行", 0) > 0)
                 Location = new Point(Location.X, Settings.ScreenHeight - 30 - Size.Height);
+            SetTextArea();
+        }
+
+        private Rectangle _text;
+
+        /// <summary>聊天文字画在哪里。布局文件写了「文字区」就按文件，行数跟着高度走，宽度变了旧消息重新折行。</summary>
+        private void SetTextArea()
+        {
+            int rows = WindowSize == 0 ? 4 : WindowSize == 1 ? 7 : 11, width = _text.Width;
+            _text = LayoutStore.Area(nameof(ChatDialog), PanelLayouts.States(nameof(ChatDialog))[WindowSize], "文字区",
+                new Rectangle(1, 1, Settings.Resolution != 800 ? 614 : 390, rows * 13));
+            LineCount = Math.Max(1, _text.Height / 13);
+            if (width != 0 && width != _text.Width) Rewrap();
         }
 
         public void SetChatText(string newText)
@@ -806,13 +819,14 @@ namespace Client.MirScenes.Dialogs
 
         void PositionBar_OnMoving(object sender, MouseEventArgs e)
         {
-            int x = Settings.Resolution != 800 ? 619 : 395;
+            // 滑块贴着滚动槽走，槽挪了滑块跟着（自带的槽在 622,16）
+            int x = CountBar.Location.X - 3, top = CountBar.Location.Y;
             int y = PositionBar.Location.Y;
-            if (y >= 16 + CountBar.Size.Height - PositionBar.Size.Height) y = 16 + CountBar.Size.Height - PositionBar.Size.Height;
-            if (y < 16) y = 16;
+            if (y >= top + CountBar.Size.Height - PositionBar.Size.Height) y = top + CountBar.Size.Height - PositionBar.Size.Height;
+            if (y < top) y = top;
 
             int h = CountBar.Size.Height - PositionBar.Size.Height;
-            h = (int)((y - 16) / (h / (float)(History.Count - 1)));
+            h = (int)((y - top) / (h / (float)(History.Count - 1)));
 
             if (h != StartIndex)
             {
@@ -935,6 +949,11 @@ namespace Client.MirScenes.Dialogs
             oldFont.Dispose();
             oldInputFont.Dispose();
 
+            Rewrap();
+        }
+
+        private void Rewrap()
+        {
             bool keepNewest = StartIndex >= Math.Max(0, History.Count - LineCount);
             FullHistory.Clear();
             _chatRows.Clear();
@@ -983,7 +1002,7 @@ namespace Client.MirScenes.Dialogs
                 yield break;
             }
 
-            int chatWidth = Settings.Resolution != 800 ? 614 : 390;
+            int chatWidth = _text.Width;
             foreach (string line in RegexFunctions.ChatRows(text, visible =>
                 TextRenderer.MeasureText(CMain.Graphics, visible, ChatFont).Width <= chatWidth))
                 yield return new ChatHistory { Text = line, BackColour = message.BackColour, ForeColour = message.ForeColour, Type = message.Type };
@@ -1045,18 +1064,18 @@ namespace Client.MirScenes.Dialogs
             {
                 int h = CountBar.Size.Height - PositionBar.Size.Height;
                 h = (int)((h / (float)(History.Count - 1)) * StartIndex);
-                PositionBar.Location = new Point(Settings.Resolution != 800 ? 619 : 395, 16 + h);
+                PositionBar.Location = new Point(CountBar.Location.X - 3, CountBar.Location.Y + h);
             }
 
-            int y = 1;
+            int y = _text.Y;
 
             for (int i = StartIndex; i < History.Count; i++)
             {
                 var row = History[i];
                 if (NpcRichNotice.Applies(row.Type, row.Text))
                 {
-                    var labels = NpcRichNotice.Create(this, row.Text, ChatFont, new Point(1, y),
-                        Settings.Resolution != 800 ? 614 : 390, row.ForeColour, row.BackColour);
+                    var labels = NpcRichNotice.Create(this, row.Text, ChatFont, new Point(_text.X, y),
+                        _text.Width, row.ForeColour, row.BackColour);
                     foreach (MirLabel label in labels) label.MouseWheel += ChatPanel_MouseWheel;
                     ChatLines.AddRange(labels);
                     y += 13;
@@ -1069,7 +1088,7 @@ namespace Client.MirScenes.Dialogs
                     AutoSize = true,
                     BackColour = History[i].BackColour,
                     ForeColour = History[i].ForeColour,
-                    Location = new Point(1, y),
+                    Location = new Point(_text.X, y),
                     OutLine = false,
                     Parent = this,
                     Text = History[i].Text,
@@ -1325,6 +1344,8 @@ namespace Client.MirScenes.Dialogs
             UpdateBackground();
             LayoutStore.Apply(this, nameof(ChatDialog), PanelLayouts.States(nameof(ChatDialog))[WindowSize], 0);
             Location = new Point(Location.X, y - Size.Height);
+
+            SetTextArea();
             Update();
         }
 
@@ -2017,7 +2038,10 @@ namespace Client.MirScenes.Dialogs
         private void MiniMap_BeforeDraw(object sender, EventArgs e)
         {
             _questIconCount = 0;
-            DrawMap();
+            // 自带边框中间是空的，地图画在边框下面透出来；别人的底图中间是实心的，就要画在上面
+            _ = MapArea;
+            _mapOnTop = LayoutStore.AreaOnTop(nameof(MiniMapDialog), "展开", "地图区");
+            if (!_mapOnTop) DrawMap();
             for (int i = QuestIcons.Count - 1; i >= _questIconCount; i--)
             {
                 QuestIcons[i].Dispose();
@@ -2026,6 +2050,13 @@ namespace Client.MirScenes.Dialogs
         }
 
         private int _questIconCount;
+        private bool _mapOnTop;
+
+        protected internal override void DrawControl()
+        {
+            base.DrawControl();
+            if (_mapOnTop) DrawMap();
+        }
 
         // 上一帧的图标接着用，只改变了的地方。
         private void ShowQuestIcon(string text, Color color, Point location)
@@ -2066,9 +2097,9 @@ namespace Client.MirScenes.Dialogs
                 return;
             }
 
-            Rectangle viewRect = new Rectangle(0, 0, 120, 108);
+            Rectangle viewRect = new Rectangle(Point.Empty, MapArea.Size);
             Point drawLocation = Location;
-            drawLocation.Offset(3, 22);
+            drawLocation.Offset(MapArea.Location);
 
             Size miniMapSize = Libraries.MiniMap.GetSize(map.MiniMap);
             float scaleX = miniMapSize.Width / (float)map.Width;

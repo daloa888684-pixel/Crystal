@@ -453,7 +453,7 @@ namespace Client.MirScenes.Dialogs
             // 只替换三种固定排列。单独指定的布局底图或尺寸仍优先。
             _pageImage = expanded && !ownArt && !ownSize && InterfaceImages.Current != null
                 ? InterfaceImageIds.SinglePage(_layout) : default;
-            if (_pageImage.Number != 0 && InterfaceImages.Current.Get(_pageImage) == null)
+            if (_pageImage.Number != 0 && !InterfaceImages.Current.Has(_pageImage))
                 _pageImage = default;
             bool painted = expanded && !ownArt && !_stitched && _pageImage.Number == 0;
 
@@ -1002,20 +1002,23 @@ namespace Client.MirScenes.Dialogs
                 };
             }
 
+            ApplyLayout();
         }
 
         private void BeltPanel_BeforeDraw(object sender, EventArgs e)
         {
             //if Transparent return
 
-            if (Libraries.Prguse != null)
+            // 半透明的垫底图只配自带的那两张，换了底图就不垫
+            if (Libraries.Prguse != null && Library == Libraries.Prguse && Index is 1932 or 1944)
                 Libraries.Prguse.Draw(Index + 1, DisplayLocation, Color.White, false, 0.5F);
         }
 
         public void Flip()
         {
             //0,70 LOCATION
-            if (Index == 1932)
+            LayoutStore.Restore(this);
+            if (!_tall)
             {
                 Index = 1944;
                 Location = new Point(0, 200);
@@ -1055,10 +1058,16 @@ namespace Client.MirScenes.Dialogs
 
             for (int i = 0; i < Key.Length; i++)
             {
-                Key[i].Location = (Index != 1932) ? new Point(-1, 11 + i * 35) : new Point(8 + i * 35, 2);
+                Key[i].Location = _tall ? new Point(8 + i * 35, 2) : new Point(-1, 11 + i * 35);
             }
+            _tall = !_tall;
+            ApplyLayout();
         }
 
+        private bool _tall;
+
+        /// <summary>六个药格横着、竖着各有一种排法，布局文件里分开写。</summary>
+        internal void ApplyLayout() => LayoutStore.Apply(this, nameof(BeltDialog), _tall ? "竖" : "横", 0);
 
         public MirItemCell GetCell(ulong id)
         {

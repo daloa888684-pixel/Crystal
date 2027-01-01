@@ -26,6 +26,12 @@ public enum GomPanel : byte
 {
     Bag,
     Equipment,
+    // 界面布局文件里的预留按钮，编号只往后加（claude/gom-ui-parity）
+    BottomLeft,
+    BottomRight,
+    Character,
+    Inspect,
+    MiniMap,
 }
 
 namespace ServerPackets

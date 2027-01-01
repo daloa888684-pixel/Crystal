@@ -453,6 +453,7 @@ namespace Client.MirScenes
                 RecreateBigMapButtons();
 
             _scriptNoticeOverlay = new ScriptNoticeOverlay { Parent = this };
+            LayoutStore.BindRest(this);
         }
 
         private void UpdateMouseCursor()

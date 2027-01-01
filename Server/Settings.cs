@@ -822,6 +822,7 @@ namespace Server
             Server.MirEnvir.ScriptTriggers.LoadInterceptConfig(); //拦截触发点（claude/script-triggers）
             Server.MirEnvir.ScriptLang.Load(); //脚本语言补强（claude/script-lang）
             Server.MirEnvir.MainButtons.Load(); //主界面常驻按钮（claude/main-buttons）
+            Server.MirEnvir.LayoutButtonConfig.Load(); //界面布局文件里的预留按钮（claude/gom-ui-parity）
             Server.MirEnvir.BagSlotConfig.Load(); //背包侧边专属格（claude/bag-side-slots）
             LoadRefine();
             MirEnvir.EquipmentSetRules.Load();

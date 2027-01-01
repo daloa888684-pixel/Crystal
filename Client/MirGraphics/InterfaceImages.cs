@@ -17,6 +17,9 @@ internal sealed class InterfaceImages : IDisposable
 
     internal string LayoutDirectory { get; }
     internal EntrySkin Entry { get; private init; }
+    /// <summary>这套界面自带的图库，没有就是空。</summary>
+    internal VersionPictures Pictures { get; private init; }
+    private ImageNumbers Numbers { get; init; }
     private readonly string _directory;
     private readonly Action<string> _log;
     // 一次选择期间连缺图也记住，不在每次绘制时打开文件。
@@ -67,6 +70,7 @@ internal sealed class InterfaceImages : IDisposable
     {
         Current?.Dispose();
         Current = null;
+        LayoutStore.Forget();
         if (name == null || name == InterfaceSetName.BuiltIn) return null;
         if (!InterfaceSetName.Valid(name)) return "界面套名只能是一个文件夹名，已使用自带界面";
 
@@ -78,9 +82,18 @@ internal sealed class InterfaceImages : IDisposable
             var entry = root == null ? null : EntrySkin.Open(root, _report);
             if (!Directory.Exists(images)) images = null;
             if (!Directory.Exists(layouts)) layouts = null;
-            if (images == null && layouts == null && entry == null)
-                return $"找不到可用的界面目录「界面\\{name}」里的图、布局或启动文件，已使用自带界面";
-            Current = new InterfaceImages(root, images, layouts) { Entry = entry };
+            string pictures = ResourcePaths.Resolve(root, VersionPictures.DirectoryName), table = ResourcePaths.Resolve(root, ImageNumbers.FileName);
+            if (!Directory.Exists(pictures)) pictures = null;
+            if (images == null && layouts == null && pictures == null && entry == null)
+                return $"找不到可用的界面目录「界面\\{name}」里的图、图库、布局或启动文件，已使用自带界面";
+            var numbers = File.Exists(table) ? ImageNumbers.Load(table, (line, text) =>
+                _report?.Invoke($"配置报错｜{table}｜{(line > 0 ? $"第 {line} 行｜" : "")}{text}")) : null;
+            Current = new InterfaceImages(root, images, layouts)
+            {
+                Entry = entry,
+                Numbers = numbers,
+                Pictures = pictures == null ? null : new VersionPictures(pictures, numbers, _report)
+            };
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -105,12 +118,19 @@ internal sealed class InterfaceImages : IDisposable
         try
         {
             string file = _directory == null ? null : Path.Combine(_directory, id.Number + ".png");
+            var canvas = id.Canvas;
             byte[] pixels;
             if (File.Exists(file))
             {
                 if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
                     throw new InvalidDataException("不使用链接文件");
-                pixels = Decode(file, id.Canvas);
+                if (Numbers?.AnySize == true)
+                {
+                    using var stream = File.OpenRead(file);
+                    canvas = PictureFolder.Measure(stream);
+                    pixels = PictureFolder.Decode(stream, canvas, false);
+                }
+                else pixels = Decode(file, canvas);
             }
             else
             {
@@ -120,7 +140,7 @@ internal sealed class InterfaceImages : IDisposable
             }
             return _frames[id.Number] = new Frame
             {
-                Texture = new MImage { Width = (short)id.Canvas.Width, Height = (short)id.Canvas.Height },
+                Texture = new MImage { Width = (short)canvas.Width, Height = (short)canvas.Height },
                 Pixels = pixels
             };
         }
@@ -175,8 +195,43 @@ internal sealed class InterfaceImages : IDisposable
         return pixels;
     }
 
+    private readonly HashSet<int> _missing = new();
+
+    /// <summary>「图号对照」里给这个界面编号指了哪张图。没指、或者那张图不在，就是假，照旧用「图」文件夹和自带图。</summary>
+    private bool Mapped(InterfaceImageId id, out MLibrary library, out int index)
+    {
+        library = null;
+        index = 0;
+        if (id.Number == 0 || Numbers == null || !Numbers.Images.TryGetValue(id.Number, out var target) || _missing.Contains(id.Number)) return false;
+        index = target.Index;
+        library = Pictures?.Find(target.Library) ?? LayoutStore.BuiltInLibrary(target.Library);
+        if (library?.GetSize(index) is { Width: > 0, Height: > 0 }) return true;
+        _missing.Add(id.Number);
+        _log($"界面图片｜{ImageNumbers.FileName}｜{id.Number} 指到「{target.Library},{target.Index}」，{(library == null ? "没有这个图库" : "图库里没有这张图")}，用自带图");
+        return false;
+    }
+
+    /// <summary>这个编号现在有没有换上的图。</summary>
+    internal bool Has(InterfaceImageId id) => Mapped(id, out _, out _) || Get(id) != null;
+
+    /// <summary>换上的图和自带的不一样大时，控件跟着新图走。没换、或者只按原尺寸换，返回空。</summary>
+    internal Size? SizeFor(MirImageControl control)
+    {
+        if (Numbers == null) return null;
+        var id = ForControl(control);
+        if (id.Number == 0) return null;
+        if (Mapped(id, out var library, out int index)) return library.GetSize(index);
+        return Numbers.AnySize && Get(id) is { } frame ? new Size(frame.Texture.Width, frame.Texture.Height) : null;
+    }
+
     private MImage Prepare(InterfaceImageId id)
     {
+        if (Mapped(id, out var library, out int index))
+        {
+            var picture = library.Prepare(index);
+            if (picture != null) picture.CleanTime = CMain.Time + Settings.CleanDelay;
+            return picture;
+        }
         var frame = Get(id);
         if (frame == null) return null;
         var texture = frame.Texture;
@@ -290,7 +345,7 @@ internal sealed class InterfaceImages : IDisposable
     {
         var image = Prepare(id);
         if (image == null) return false;
-        DXManager.Draw(image.Image, new Rectangle(Point.Empty, id.Canvas), new Vector3(point.X, point.Y, 0), Color.White);
+        DXManager.Draw(image.Image, new Rectangle(0, 0, image.Width, image.Height), new Vector3(point.X, point.Y, 0), Color.White);
         return true;
     }
 
@@ -299,5 +354,6 @@ internal sealed class InterfaceImages : IDisposable
         foreach (var frame in _frames.Values)
             if (frame?.Texture.TextureValid == true) frame.Texture.DisposeTexture();
         _frames.Clear();
+        Pictures?.Dispose();
     }
 }

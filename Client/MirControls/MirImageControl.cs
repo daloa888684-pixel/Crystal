@@ -7,6 +7,8 @@ namespace Client.MirControls
         internal InterfacePanel SkinPanel { get; set; }
         internal int SkinSlot { get; set; }
         protected bool DrewSkin { get; private set; }
+        // 界面套里换上的图可能和自带的不一样大
+        private Size? SkinSize => SkinPanel == InterfacePanel.None ? null : InterfaceImages.Current?.SizeFor(this);
 
         public override Point DisplayLocation { get { return UseOffSet && Library != null ? base.DisplayLocation.Add(Library.GetOffSet(Index)) : base.DisplayLocation; } }
         public Point DisplayLocationWithoutOffSet { get { return base.DisplayLocation; } }
@@ -149,7 +151,7 @@ namespace Client.MirControls
             get
             {
                 if (AutoSize && Library != null && Index >= 0)
-                    return Library.GetTrueSize(Index);
+                    return SkinSize ?? Library.GetTrueSize(Index);
                 return base.Size;
             }
         }
@@ -159,7 +161,7 @@ namespace Client.MirControls
             get
             {
                 if (Library != null && Index >= 0)
-                    return Library.GetTrueSize(Index);
+                    return SkinSize ?? Library.GetTrueSize(Index);
                 return base.TrueSize;
             }
         }

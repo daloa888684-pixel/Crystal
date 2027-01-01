@@ -1,6 +1,13 @@
 /// <summary>客户端和窗口编辑器共用的状态名、运行时控件和动态图号。</summary>
 public static class PanelLayouts
 {
+    /// <summary>没有单独列出状态的窗口都用这一种。</summary>
+    public const string PlainState = "常规";
+
+    /// <summary>不是控件，是程序往里画内容的一块地方，只认位置和大小。</summary>
+    public static bool IsArea(string window, string target) => (window, target) is
+        ("MiniMapDialog", "地图区") or ("ChatDialog", "文字区") or ("NPCDialog", "正文区") or ("CharacterDialog", "内观区");
+
     public static IReadOnlyList<string> States(string window) => window switch
     {
         "LoginScene" or "LoginDialog" or "InputKeyDialog" or "NewAccountDialog" or
@@ -12,6 +19,7 @@ public static class PanelLayouts
         "ChatControlBar" => ["常规"],
         "ChatOptionDialog" => ["过滤", "背景"],
         "MiniMapDialog" => ["展开", "收起"],
+        "BeltDialog" => ["横", "竖"],
         "CharacterDialog" => ["装备", "属性", "状态", "技能"],
         "SkillBarDialog" => ["第一条", "第二条"],
         "AssignKeyPanel" or "CraftDialog" => ["常规"],
@@ -46,7 +54,7 @@ public static class PanelLayouts
                 ("CharacterDialog", "Grid") when control.EndsWith(']') && int.TryParse(control.AsSpan(bracket + 1, control.Length - bracket - 2), out int slot)
                     && slot is >= 0 and <= (int)EquipmentSlot.Stone => null,
                 ("CharacterDialog", "Magics") or ("AssignKeyPanel", "FKeys") => null,
-                ("StorageDialog" or "CraftDialog", "Grid") or ("SkillBarDialog" or "NPCGoodsDialog", "Cells") => null,
+                ("StorageDialog" or "CraftDialog", "Grid") or ("BeltDialog", "Grid" or "Key") or ("SkillBarDialog" or "NPCGoodsDialog", "Cells") => null,
                 _ => "这一组控件由程序排列"
             };
         }
@@ -55,8 +63,7 @@ public static class PanelLayouts
             ("MainDialog", "HealthOrb" or "HealthLabel" or "ManaLabel" or "TopLabel" or "BottomLabel"
                 or "ExperienceBar" or "ExperienceLabel" or "WeightBar") => "血量、魔法、经验和负重条由程序绘制",
             ("MainDialog" or "MiniMapDialog", "AModeLabel" or "PModeLabel" or "SModeLabel") => "模式文字跟随小地图",
-            ("ChatDialog", "CountBar" or "PositionBar") => "滚动槽和滑块随聊天高度和消息数量变化",
-            ("MiniMapDialog", "窗口") => "地图边框、绘图和点击寻路共用固定范围",
+            ("ChatDialog", "PositionBar") => "滑块贴着滚动槽走，要挪就挪 CountBar",
             ("CharacterDialog", "ExtraButton" or "ExtraPanel" or "BagPanel") => "附加格子和入口按服务器设置排列",
             ("NPCDialog" or "NPCGoodsDialog", "PositionBar") => "滚动滑块跟随当前显示的行",
             ("NPCDialog", "BigButtonDialog") or ("BigButtonDialog", "窗口") => "大选项的范围取决于实际行数",
@@ -74,7 +81,9 @@ public static class PanelLayouts
         "ChatControlBar" => control is "NormalButton" or "ShoutButton" or "WhisperButton" or "GroupButton"
             or "GuildButton" or "LoverButton" or "MentorButton",
         "ChatOptionDialog" => control is not ("窗口" or "CloseButton"),
-        "MiniMapDialog" => control == "LightSetting",
+        // 程序靠这张底图认展开还是收起，换图用图号对照里的 35000 和 35601
+        "MiniMapDialog" => control is "LightSetting" or "窗口",
+        "BeltDialog" => control.StartsWith("Grid[", StringComparison.Ordinal),
         "CharacterDialog" => control is "CharacterPage" or "ClassImage" or "CharacterButton" or "StatusButton"
             or "StateButton" or "SkillButton" || control.StartsWith("Grid[", StringComparison.Ordinal),
         "SkillBarDialog" => control.StartsWith("Cells[", StringComparison.Ordinal),

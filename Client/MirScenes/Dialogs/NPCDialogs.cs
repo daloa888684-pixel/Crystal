@@ -257,22 +257,23 @@ namespace Client.MirScenes.Dialogs
             UpdatePositionBar();
         }
 
+        // 滑块夹在上下两个按钮中间走，按钮挪了滑块跟着（自带的正好是 47 到 155）
+        private (int X, int Top, int Travel) SliderTrack() =>
+            (UpButton.Location.X, UpButton.Location.Y + 13, Math.Max(1, DownButton.Location.Y - UpButton.Location.Y - 33));
+
+        /// <summary>对话正文画在哪里。布局文件写了「正文区」就按文件，行数跟着高度走。</summary>
+        private Rectangle TextArea(bool scrolls) => LayoutStore.Area(nameof(NPCDialog), scrolls ? "长页" : "短页", "正文区", new Rectangle(8, 34, 420, 144));
+
         void PositionBar_OnMoving(object sender, MouseEventArgs e)
         {
-            int x = 417;
-            int y = PositionBar.Location.Y;
-
-            if (y >= 155) y = 155;
-            if (y <= 47) y = 47;
-
-            int location = y - 47;
-            int interval = 108 / (CurrentLines.Count - MaximumLines);
-
-            double yPoint = location / interval;
-
-            _index = Convert.ToInt16(Math.Floor(yPoint));
-
-            NewText(CurrentLines, false);
+            var (x, top, travel) = SliderTrack();
+            int y = Math.Clamp(PositionBar.Location.Y, top, top + travel);
+            int pages = CurrentLines.Count - MaximumLines;
+            if (pages > 0)
+            {
+                _index = (int)((y - top) * (long)pages / travel);
+                NewText(CurrentLines, false);
+            }
 
             PositionBar.Location = new Point(x, y);
         }
@@ -281,15 +282,10 @@ namespace Client.MirScenes.Dialogs
         {
             if (CurrentLines.Count <= MaximumLines) return;
 
-            int interval = 108 / (CurrentLines.Count - MaximumLines);
+            var (x, top, travel) = SliderTrack();
+            int y = top + (int)(_index * (long)travel / (CurrentLines.Count - MaximumLines));
 
-            int x = 417;
-            int y = 48 + (_index * interval);
-
-            if (y >= 155) y = 155;
-            if (y <= 47) y = 47;
-
-            PositionBar.Location = new Point(x, y);
+            PositionBar.Location = new Point(x, Math.Clamp(y, top, top + travel));
         }
 
         private void ButtonClicked(string action)
@@ -391,6 +387,9 @@ namespace Client.MirScenes.Dialogs
                 }
             }                
             
+            var area = TextArea(false);
+            if (lines.Count > Math.Max(1, area.Height / 18)) area = TextArea(true);
+            MaximumLines = Math.Max(1, area.Height / 18);
             _index = Math.Clamp(_index, 0, Math.Max(0, lines.Count - MaximumLines));
             if (preservePosition) UpdatePositionBar();
 
@@ -435,8 +434,8 @@ namespace Client.MirScenes.Dialogs
                     DrawFormat = TextFormatFlags.WordBreak,
                     Visible = true,
                     Parent = this,
-                    Size = new Size(420, 20),
-                    Location = new Point(8, 34 + (i - _index) * 18),
+                    Size = new Size(area.Width, 20),
+                    Location = new Point(area.X, area.Y + (i - _index) * 18),
                     NotControl = true
                 };
 
@@ -465,7 +464,10 @@ namespace Client.MirScenes.Dialogs
             LayoutApply(); //自定面板大小（claude/npc-text-layout）
             // 脚本自定义面板和大选项页按内容算大小，不能再套普通对话框。
             if (!HasLayout && BigButtons.Count == 0)
+                {
                 LayoutStore.Apply(this, nameof(NPCDialog), lines.Count > MaximumLines ? "长页" : "短页", 0);
+                if (!PositionBar.Moving) UpdatePositionBar();
+            }
         }
 
         private void NewButton(string text, string key, Point p, string link = "")

@@ -1,3 +1,4 @@
+using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirObjects;
 using SlimDX;
@@ -6,6 +7,9 @@ namespace Client.MirScenes.Dialogs;
 
 public sealed partial class MiniMapDialog
 {
+    /// <summary>地图画在窗口里的哪一块。布局文件写了「地图区」就按文件，点地图走路用的也是这一块。</summary>
+    private static Rectangle MapArea => LayoutStore.Area(nameof(MiniMapDialog), "展开", "地图区", new Rectangle(3, 22, 120, 108));
+
     private void MiniMapPathClick(object sender, EventArgs args)
     {
         var scene = GameScene.Scene;
@@ -14,16 +18,17 @@ public sealed partial class MiniMapDialog
             scene.MapControl is not { MiniMap: > 0 } map || MapObject.User == null)
             return;
         Point local = input.Location - (Size)DisplayLocation;
-        if (!new Rectangle(3, 22, 120, 108).Contains(local) || map.Width <= 0 || map.Height <= 0) return;
+        var area = MapArea;
+        if (!area.Contains(local) || map.Width <= 0 || map.Height <= 0) return;
         Size dimensions = Libraries.MiniMap.GetSize(map.MiniMap);
         if (dimensions.Width == 0 || dimensions.Height == 0) return;
         float scaleX = (float)dimensions.Width / map.Width;
         float scaleY = (float)dimensions.Height / map.Height;
         Point player = MapObject.User.CurrentLocation;
-        int offsetX = Math.Clamp((int)(player.X * scaleX) - 60, 0, Math.Max(0, dimensions.Width - 120));
-        int offsetY = Math.Clamp((int)(player.Y * scaleY) - 54, 0, Math.Max(0, dimensions.Height - 108));
-        int x = (int)((offsetX + local.X - 3) / scaleX);
-        int y = (int)((offsetY + local.Y - 22) / scaleY);
+        int offsetX = Math.Clamp((int)(player.X * scaleX) - area.Width / 2, 0, Math.Max(0, dimensions.Width - area.Width));
+        int offsetY = Math.Clamp((int)(player.Y * scaleY) - area.Height / 2, 0, Math.Max(0, dimensions.Height - area.Height));
+        int x = (int)((offsetX + local.X - area.X) / scaleX);
+        int y = (int)((offsetY + local.Y - area.Y) / scaleY);
         scene.TryConveniencePath(new Point(x, y));
     }
 

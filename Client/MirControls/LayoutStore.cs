@@ -37,14 +37,17 @@ namespace Client.MirControls
         {
             path = null;
             if (!Settings.UseLayoutFiles) return null;
-            string file = window + ".txt";
-            if (InterfaceImages.Current?.LayoutDirectory is { } folder &&
-                OpenFile(ResourcePaths.Resolve(folder, file), out path) is { File: not null } selected)
-                return selected;
-            if (!string.IsNullOrEmpty(PatchDirectory) &&
-                OpenFile(ResourcePaths.Resolve(PatchDirectory, Path.Combine(DirectoryName, file)), out path) is { } patch)
-                return patch;
-            return OpenFile(Path.Combine(AppContext.BaseDirectory, DirectoryName, file), out path);
+            // 同一处里，给某个屏宽单写的那份（窗口名@1920.txt）排在通用的前面
+            string[] files = [$"{window}@{Settings.Resolution}.txt", window + ".txt"];
+            if (InterfaceImages.Current?.LayoutDirectory is { } folder)
+                foreach (string file in files)
+                    if (OpenFile(ResourcePaths.Resolve(folder, file), out path) is { File: not null } selected) return selected;
+            if (!string.IsNullOrEmpty(PatchDirectory))
+                foreach (string file in files)
+                    if (OpenFile(ResourcePaths.Resolve(PatchDirectory, Path.Combine(DirectoryName, file)), out path) is { } patch) return patch;
+            foreach (string file in files)
+                if (OpenFile(Path.Combine(AppContext.BaseDirectory, DirectoryName, file), out path) is { } own) return own;
+            return null;
         }
 
         private static Cached OpenFile(string candidate, out string path)
@@ -81,7 +84,12 @@ namespace Client.MirControls
         public static int Apply(MirControl window, string name, string state, int pageCells, params string[] codeImages)
         {
             var cached = Open(name, out string path);
-            if (cached?.File == null) return 0;
+            if (cached?.File == null)
+            {
+                window.LayoutHidden = false;
+                LayoutPieces.Arrange(window, [], null, null);
+                return 0;
+            }
 
             void Problem(int line, string text) => Once(cached, path, line, text);
 
@@ -89,27 +97,56 @@ namespace Client.MirControls
             bool panel = states.Count > 0;
             int applied = 0;
             string prefix = state + "/";
+            LayoutSection Setting(string target) => cached.File.Find(prefix + target) ?? cached.File.Find(AnyState + target);
+            // 整个窗口不要，比如别人的版本没有频道条。场景本身不能关
+            if (window is not MirScene) window.LayoutHidden = Setting("窗口")?.Look.Hidden == true;
             Dictionary<string, MirControl> controls = null;
-            foreach (var (key, section) in cached.File.Sections)
+            var pieces = new List<(string Name, LayoutSection Section)>();
+            // 每种状态都一样的先摆，单写了这个状态的后摆，后摆的算数
+            foreach (var (key, section) in cached.File.Sections.OrderBy(s => s.Key.StartsWith(AnyState, StringComparison.Ordinal) ? 0 : 1))
             {
-                if (!key.StartsWith(prefix, StringComparison.Ordinal))
+                bool any = key.StartsWith(AnyState, StringComparison.Ordinal);
+                if (!any && !key.StartsWith(prefix, StringComparison.Ordinal))
                 {
                     if (panel && !states.Any(s => key.StartsWith(s + "/", StringComparison.Ordinal)))
-                        Problem(section.Line, $"「{key}」的状态要写 {string.Join("、", states)} 其中一种，跳过这一段");
+                        Problem(section.Line, $"「{key}」的状态要写 {string.Join("、", states)}，或者 {AnyState[..^1]}，跳过这一段");
                     continue;
                 }
-                string target = key[prefix.Length..];
+                string target = key[(any ? AnyState : prefix).Length..];
+                if (target.StartsWith(LayoutLook.PiecePrefix, StringComparison.Ordinal))
+                {
+                    if (target.Length == LayoutLook.PiecePrefix.Length) Problem(section.Line, "加的部件要在 + 后面起个名字，跳过这一段");
+                    else
+                    {
+                        pieces.RemoveAll(p => p.Name == target);
+                        pieces.Add((target, section));
+                        applied++;
+                    }
+                    continue;
+                }
+                if (PanelLayouts.IsArea(name, target))
+                {
+                    applied++;
+                    continue;
+                }
                 if (panel && PanelLayouts.LockedReason(name, target) is { } reason)
                 {
+                    // 程序自己画的东西不能挪，但可以整个不显示，另外加图和血条顶替
+                    if (section.Look.Hidden && target != "窗口" && (controls ??= Named(window)).TryGetValue(target, out var drawn))
+                    {
+                        LayoutPieces.SetLook(drawn, section.Look, Changes.GetOrCreateValue(window), Problem);
+                        applied++;
+                        continue;
+                    }
                     Problem(section.Line, $"「{target}」{reason}，跳过这一段");
                     continue;
                 }
                 bool images = !codeImages.Contains(target) && !(panel && PanelLayouts.CodeImage(name, target));
                 if (target == "窗口")
                 {
-                    // 窗口摆在屏幕哪里由各处代码和玩家拖动决定，文件不管
-                    if (section.Location.HasValue) Problem(section.LocationLine, "窗口自己不能写位置，跳过这一项");
+                    if (section.Location.HasValue) Problem(section.LocationLine, "窗口自己不能写位置，要用 停靠 和 偏移，跳过这一项");
                     Set(window, section, null, images, Problem);
+                    LayoutPieces.Dock(window, section.Look);
                     applied++;
                     continue;
                 }
@@ -143,14 +180,14 @@ namespace Client.MirControls
                 foreach (var (target, child) in controls)
                 {
                     if (child is not MirButton && !target.StartsWith("CharacterButtons[", StringComparison.Ordinal)) continue;
-                    var section = cached.File.Find(prefix + target);
-                    if (section != null && !screen.Contains(new Rectangle(child.DisplayLocation, child.Size)))
+                    var section = Setting(target);
+                    if (section != null && !child.LayoutHidden && !screen.Contains(new Rectangle(child.DisplayLocation, child.Size)))
                         return Reject(section, $"「{target}」超出屏幕", location: section.Location.HasValue);
                 }
             }
             if (panel && applied > 0)
             {
-                var frame = cached.File.Find(prefix + "窗口");
+                var frame = Setting("窗口");
                 var area = new Rectangle(Point.Empty, window.Size);
                 if (area.Width <= 0 || area.Height <= 0 || area.Width > Settings.ScreenWidth || area.Height > Settings.ScreenHeight)
                     return Reject(frame, "窗口尺寸超出屏幕");
@@ -160,11 +197,11 @@ namespace Client.MirControls
                 foreach (var (target, child) in controls)
                 {
                     int bracket = target.IndexOf('[');
-                    if (PanelLayouts.LockedReason(name, target) != null ||
+                    if (child.LayoutHidden || PanelLayouts.LockedReason(name, target) != null ||
                         bracket < 0 && !(community ? CommunityLayout.CheckArea(name, target, child) :
                             child.Parent == window && child is MirButton or MirTextBox)) continue;
-                    var setting = cached.File.Find(prefix + target);
-                    if (bracket >= 0) setting ??= cached.File.Find(prefix + target[..bracket] + "[*]");
+                    var setting = Setting(target);
+                    if (bracket >= 0) setting ??= Setting(target[..bracket] + "[*]");
                     string group = bracket >= 0 ? target[..bracket] : null;
                     string collision = community ? CommunityLayout.CollisionGroup(name, target, group) : null;
                     if (collision != null)
@@ -204,7 +241,17 @@ namespace Client.MirControls
                         return Reject(setting ?? frame, $"「{target}」超出窗口", location: true);
                 }
             }
+            LayoutPieces.Arrange(window, pieces, (section, problem) =>
+                !FindLibrary(section.Library, out var library) ? Skip(problem, section.ImageLine, $"没有「{section.Library}」这个图库，跳过这一段") :
+                Missing(library, section.Images) is { } index ? Skip(problem, section.ImageLine, $"「{section.Library}」里没有 {index} 号图，跳过这一段") :
+                section.Images[0] < 0 ? Skip(problem, section.ImageLine, "加的部件第一张图不能是 -1，跳过这一段") : library, Problem);
             return applied;
+
+            static MLibrary Skip(Action<int, string> problem, int line, string text)
+            {
+                problem(line, text);
+                return null;
+            }
 
             int Reject(LayoutSection section, string reason, bool location = false, int line = 0)
             {
@@ -213,6 +260,7 @@ namespace Client.MirControls
                         section?.ImageLine > 0 ? section.ImageLine : section?.Line ?? 0;
                 Problem(line, $"「{state}」{reason}，这一状态用内置排列");
                 Restore(window);
+                LayoutPieces.Arrange(window, [], null, null);
                 return 0;
             }
 
@@ -250,6 +298,58 @@ namespace Client.MirControls
                     changes.Add(() => control.Location = old);
                     control.Location = point;
                 }
+                if (control != window) LayoutPieces.SetLook(control, section.Look, changes, problem);
+            }
+        }
+
+        private static readonly Dictionary<(string, string, string), (LayoutSection Section, long Until)> Areas = new();
+
+        /// <summary>换了一套界面，记着的作废。</summary>
+        internal static void Forget() => Areas.Clear();
+
+        /// <summary>程序画的那块写了「层=顶」，要盖在窗口底图上面。</summary>
+        internal static bool AreaOnTop(string name, string state, string target) =>
+            Areas.TryGetValue((name, state, target), out var known) && known.Section?.Look.Under == false;
+
+        /// <summary>开头写这个的段，窗口的每种状态都用。</summary>
+        public const string AnyState = "所有状态/";
+
+        /// <summary>程序自己画内容的那块地方（小地图的地图、聊天的文字、对话的正文）。没写就是 fallback。</summary>
+        internal static Rectangle Area(string name, string state, string target, Rectangle fallback)
+        {
+            // 小地图和人物内观每帧都来问，同一帧附近不反复翻文件
+            var key = (name, state, target);
+            if (!Areas.TryGetValue(key, out var known) || known.Until <= Environment.TickCount64)
+            {
+                var file = Find(name);
+                known = (file?.Find(state + "/" + target) ?? file?.Find(AnyState + target), Environment.TickCount64 + 500);
+                Areas[key] = known;
+            }
+            var section = known.Section;
+            return section == null ? fallback : new Rectangle(section.Location ?? fallback.Location, section.Size ?? fallback.Size);
+        }
+
+        /// <summary>
+        /// 没有单独分状态的窗口都用「常规」这一种状态，打开时套一遍。
+        /// 它们的代码只在创建时摆一次，文件里写了的项以文件为准。
+        /// </summary>
+        internal static void BindRest(MirControl scene)
+        {
+            foreach (var window in scene.Controls.ToArray())
+            {
+                string name = window.GetType().Name;
+                if (window.GetType().Namespace != typeof(MirScenes.Dialogs.MainDialog).Namespace || name == BagLayouts.File ||
+                    window is MirScenes.Dialogs.MainButtonBar || PanelLayouts.States(name).Count > 0) continue;
+                void Reload()
+                {
+                    Restore(window);
+                    Apply(window, name, PanelLayouts.PlainState, 0);
+                }
+                Reload();
+                window.VisibleChanged += (_, _) =>
+                {
+                    if (window.Visible) Reload();
+                };
             }
         }
 
@@ -298,6 +398,20 @@ namespace Client.MirControls
                 button.DisabledIndex = disabled;
             });
             image.Library = library;
+            if (indexes[0] < 0)
+            {
+                // 平常没有图、鼠标碰到才亮的按钮：点的范围按亮起来那张算
+                var old = image.Size;
+                var size = indexes.Where(i => i >= 0).Select(library.GetSize).FirstOrDefault(old);
+                bool auto = image.AutoSize;
+                image.AutoSize = false;
+                image.Size = size;
+                changes.Add(() =>
+                {
+                    image.Size = old;
+                    image.AutoSize = auto;
+                });
+            }
             image.Index = indexes[0];
             if (button == null) return;
             if (indexes.Length > 1) button.HoverIndex = indexes[1];
@@ -312,7 +426,7 @@ namespace Client.MirControls
         private static int? Missing(MLibrary library, int[] indexes)
         {
             foreach (int index in indexes)
-                if (library.GetSize(index) is not { Width: > 0, Height: > 0 }) return index;
+                if (index >= 0 && library.GetSize(index) is not { Width: > 0, Height: > 0 }) return index;
             return null;
         }
 
@@ -329,7 +443,11 @@ namespace Client.MirControls
             else Report(path, line, "错误太多，后面的不再逐条列出");
         }
 
-        private static bool FindLibrary(string name, out MLibrary library)
+        /// <summary>界面套自带的图库先找，同名时顶替引擎的：买来的 Prguse 和引擎的 Prguse 不是一回事。</summary>
+        private static bool FindLibrary(string name, out MLibrary library) =>
+            (library = InterfaceImages.Current?.Pictures?.Find(name) ?? BuiltInLibrary(name)) != null;
+
+        internal static MLibrary BuiltInLibrary(string name)
         {
             _libraries ??= new Dictionary<string, MLibrary>(typeof(Libraries).GetFields(BindingFlags.Static | BindingFlags.Public)
                 .Where(field => field.FieldType == typeof(MLibrary))
@@ -340,7 +458,7 @@ namespace Client.MirControls
                 ["DNItems"] = Libraries.FloorItems,
                 ["MMap"] = Libraries.MiniMap,
             };
-            return _libraries.TryGetValue(name, out library) && library != null;
+            return _libraries.GetValueOrDefault(name);
         }
 
         /// <summary>窗口里有名字的控件：字段名对应控件，数组写成 Grid[0]。只收真在这个窗口里面的。</summary>

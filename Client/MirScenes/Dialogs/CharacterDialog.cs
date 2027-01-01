@@ -142,6 +142,10 @@ namespace Client.MirScenes.Dialogs
             {
                 if (Libraries.StateItems == null) return;
                 ItemInfo RealItem = null;
+                // 布局文件的「内观区」写位置时，整个小人跟着挪，头盔武器不散开
+                var figure = DisplayLocation;
+                if (GridType == MirGridType.Equipment)
+                    figure.Offset(LayoutStore.Area(nameof(CharacterDialog), "装备", "内观区", Rectangle.Empty).Location);
                 if (Grid[(int)EquipmentSlot.Armour].Item != null)
                 {
                     if (actor.WingEffect == 1 || actor.WingEffect == 2)
@@ -150,22 +154,22 @@ namespace Client.MirScenes.Dialogs
 
                         int genderOffset = actor.Gender == MirGender.Male ? 0 : 1;
 
-                        Libraries.Prguse2.DrawBlend(1200 + wingOffset + genderOffset, DisplayLocation, Color.White, true, 1F);
+                        Libraries.Prguse2.DrawBlend(1200 + wingOffset + genderOffset, figure, Color.White, true, 1F);
                     }
 
                     RealItem = Functions.GetRealItem(Grid[(int)EquipmentSlot.Armour].Item.Info, actor.Level, actor.Class, GameScene.ItemInfoList);
-                    Libraries.StateItems.Draw(RealItem.Image, DisplayLocation, Color.White, true, 1F);
+                    Libraries.StateItems.Draw(RealItem.Image, figure, Color.White, true, 1F);
 
                 }
                 if (Grid[(int)EquipmentSlot.Weapon].Item != null)
                 {
                     RealItem = Functions.GetRealItem(Grid[(int)EquipmentSlot.Weapon].Item.Info, actor.Level, actor.Class, GameScene.ItemInfoList);
-                    Libraries.StateItems.Draw(RealItem.Image, DisplayLocation, Color.White, true, 1F);
+                    Libraries.StateItems.Draw(RealItem.Image, figure, Color.White, true, 1F);
 
                 }
 
                 if (Grid[(int)EquipmentSlot.Helmet].Item != null)
-                    Libraries.StateItems.Draw(Grid[(int)EquipmentSlot.Helmet].Item.Info.Image, DisplayLocation, Color.White, true, 1F);
+                    Libraries.StateItems.Draw(Grid[(int)EquipmentSlot.Helmet].Item.Info.Image, figure, Color.White, true, 1F);
                 else
                 {
                     int hair = 441 + actor.Hair + (actor.Class == MirClass.Assassin ? 20 : 0) + (actor.Gender == MirGender.Male ? 0 : 40);
@@ -173,7 +177,7 @@ namespace Client.MirScenes.Dialogs
                     int offSetX = actor.Class == MirClass.Assassin ? (actor.Gender == MirGender.Male ? 6 : 4) : 0;
                     int offSetY = actor.Class == MirClass.Assassin ? (actor.Gender == MirGender.Male ? 25 : 18) : 0;
 
-                    Libraries.Prguse.Draw(hair, new Point(DisplayLocation.X + offSetX, DisplayLocation.Y + offSetY), Color.White, true, 1F);
+                    Libraries.Prguse.Draw(hair, new Point(figure.X + offSetX, figure.Y + offSetY), Color.White, true, 1F);
                 }
             };
 

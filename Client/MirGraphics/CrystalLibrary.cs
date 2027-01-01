@@ -5,7 +5,7 @@ using Client.MirObjects;
 namespace Client.MirGraphics;
 
 // 每个文件独立管理索引和句柄。只缓存图头，像素交给纹理后即可释放。
-internal sealed class CrystalLibrary : IDisposable
+internal sealed class CrystalLibrary : IFrameSource
 {
     private readonly BinaryReader _reader;
     private readonly int[] _offsets;

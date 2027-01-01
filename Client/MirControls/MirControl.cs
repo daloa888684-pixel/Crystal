@@ -537,10 +537,22 @@ namespace Client.MirControls
         #endregion
 
         #region Visible
+        private bool _layoutHidden;
+        /// <summary>布局文件写了不显示。窗口自己的代码再怎么开关都不露出来，也点不到。</summary>
+        internal bool LayoutHidden
+        {
+            get => _layoutHidden;
+            set
+            {
+                if (_layoutHidden == value) return;
+                _layoutHidden = value;
+                OnVisibleChanged();
+            }
+        }
         private bool _visible;
         public virtual bool Visible
         {
-            get { return Parent == null ? _visible : Parent.Visible && _visible; }
+            get { return !_layoutHidden && (Parent == null ? _visible : Parent.Visible && _visible); }
             set
             {
                 if (_visible == value)
