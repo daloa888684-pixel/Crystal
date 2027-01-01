@@ -36,7 +36,8 @@ namespace Server.MirObjects
                 bool pickupEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtPickupPage(name);
                 bool upgradeEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtUpgradePage(name);
                 bool castleEvent = Type == NPCScriptType.AutoPlayer && ScriptTriggers.IsEtCastleEventPage(name);
-                if (!timer && !moneyChange && !setEvent && !wearEvent && !pickupEvent && !upgradeEvent && !castleEvent && !(Type == NPCScriptType.AutoPlayer && (ScriptTriggers.IsOldGomPage(name) || ScriptTriggers.IsClassicGomPage(name))) && !ScriptTriggers.GomTriggerPageNames.Concat(LayoutButtonConfig.PageNames).Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames).Concat(ScriptTriggers.EtStallPageNames)
+                bool panel = Type == NPCScriptType.AutoPlayer && ScriptPanels.Enabled; //别的 NPC 里的 ADDDLG 也指到这里来，谁会用到看不出来，全收（claude/script-panels）
+                if (!panel && !timer && !moneyChange && !setEvent && !wearEvent && !pickupEvent && !upgradeEvent && !castleEvent && !(Type == NPCScriptType.AutoPlayer && (ScriptTriggers.IsOldGomPage(name) || ScriptTriggers.IsClassicGomPage(name))) && !ScriptTriggers.GomTriggerPageNames.Concat(LayoutButtonConfig.PageNames).Concat(ScriptTriggers.SocialPageNames).Concat(ScriptTriggers.HeroPageNames).Concat(ScriptTriggers.PersonPageNames).Concat(ScriptTriggers.EtStallPageNames)
                     .Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) continue;
                 if (Type == NPCScriptType.Robot && !string.Equals(name, "Startup", StringComparison.OrdinalIgnoreCase)) continue; //机器人脚本只认开服页面
                 if (NPCPages.Any(p => string.Equals(p.Key, line, StringComparison.OrdinalIgnoreCase))) continue;

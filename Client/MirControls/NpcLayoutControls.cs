@@ -31,6 +31,8 @@ namespace Client.MirControls
         public static MLibrary GetLibrary(string name)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;
+            // 界面套自带的图库先找，脚本里写版本原来的图库名就能用（claude/script-panels）
+            if (InterfaceImages.Current?.Pictures?.Find(name.Trim()) is { } skin) return skin;
 
             if (_libraries == null)
             {

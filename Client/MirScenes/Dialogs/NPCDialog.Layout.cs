@@ -171,7 +171,7 @@ namespace Client.MirScenes.Dialogs
 
             control.Sound = SoundList.ButtonA;
             //link=@exit 不分大小写，直接关对话框（老写法只认 @Exit）
-            if (string.Equals(link, "@exit", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(link, "@exit", StringComparison.OrdinalIgnoreCase) && _panel == null)
                 control.Click += (o, e) => Hide();
             else
                 control.Click += (o, e) => ButtonClicked(link);

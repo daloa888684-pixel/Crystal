@@ -93,6 +93,7 @@ internal sealed class ScriptRun
             action.AllowDeadNpc = AllowsDeadNpc(player);
         }
         action.ScriptBackground = now.Background;
+        action.ScriptPanel = ScriptPanels.Running(player);
         now.PageJumps?.Add(action);
         Track(action);
         player.ActionList.Add(action);

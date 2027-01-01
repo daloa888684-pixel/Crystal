@@ -290,6 +290,7 @@ namespace Client.MirScenes.Dialogs
 
         private void ButtonClicked(string action)
         {
+            if (_panel != null) { PanelClicked(action); return; } //脚本面板（claude/script-panels）
             if (action == "@Exit" || _etFields.Count != 0 && action.Equals("@exit", StringComparison.OrdinalIgnoreCase))
             {
                 Hide();
@@ -310,7 +311,7 @@ namespace Client.MirScenes.Dialogs
 
         public void NewText(List<string> lines, bool resetIndex = true, bool preservePosition = false)
         {
-            LayoutStore.Restore(this);
+            if (_panel == null) LayoutStore.Restore(this);
             Size = TrueSize;
 
             if (resetIndex)
@@ -389,7 +390,12 @@ namespace Client.MirScenes.Dialogs
             
             var area = new Rectangle(8, 34, 420, 144);
             // 脚本自定面板的行数在 LayoutBegin 里已经按面板高度算好，别动它
-            if (!HasCustomPanel)
+            if (_panel != null)
+            {
+                area = PanelTextArea();
+                MaximumLines = Math.Max(1, lines.Count);
+            }
+            else if (!HasCustomPanel)
             {
                 area = TextArea(false);
                 if (lines.Count > Math.Max(1, area.Height / 18)) area = TextArea(true);
@@ -469,6 +475,11 @@ namespace Client.MirScenes.Dialogs
             }
 
             LayoutApply(); //自定面板大小（claude/npc-text-layout）
+            if (_panel != null)
+            {
+                PanelApply();
+                return;
+            }
             // 脚本自定义面板和大选项页按内容算大小，不能再套普通对话框。
             if (!HasLayout && BigButtons.Count == 0)
                 {
@@ -994,6 +1005,7 @@ namespace Client.MirScenes.Dialogs
         public override void Hide()
         {     
             Visible = false;
+            if (_panel != null) return;
             GameScene.Scene.NPCGoodsDialog.Hide();
             GameScene.Scene.NPCSubGoodsDialog.Hide();
             GameScene.Scene.NPCCraftGoodsDialog.Hide();

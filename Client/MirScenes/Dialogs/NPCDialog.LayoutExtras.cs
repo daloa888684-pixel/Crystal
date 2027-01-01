@@ -73,7 +73,7 @@ namespace Client.MirScenes.Dialogs
         /// <summary>窗口大小定下来以后：摆位置和关闭按钮。</summary>
         private void LayoutWindowApply()
         {
-            if (_layoutWindow == null) return;
+            if (_layoutWindow == null || _panel != null) return;
 
             var (shown, at) = _layoutWindow.CloseButton(_layoutPanelSize);
             CloseButton.Visible = shown;

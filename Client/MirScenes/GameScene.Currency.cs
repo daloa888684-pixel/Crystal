@@ -53,7 +53,7 @@ namespace Client.MirScenes
             }
         }
 
-        private List<string> PrepareCurrencySpeech(List<string> lines)
+        internal List<string> PrepareCurrencySpeech(List<string> lines)
         {
             _currencySpeech = lines.Any(line => CurrencyMarker.IsMatch(line)) ? lines : null;
             return _currencySpeech == null ? lines : RenderCurrencySpeech(lines);

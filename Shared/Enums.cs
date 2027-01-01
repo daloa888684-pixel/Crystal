@@ -1771,6 +1771,7 @@ public enum ServerPacketIds : short
     CrossSiegeTravel = 327,
     ListPart = 328,
     ScriptHeadIcons = 329,
+    ScriptPanel = 330,
 }
 
 public enum ClientPacketIds : short
@@ -1953,6 +1954,7 @@ public enum ClientPacketIds : short
     ScriptUiClick = 318,
     ScriptUiSubmit = 319,
     CrossSiegePassport = 320,
+    ScriptPanelClick = 321,
 }
 
 public enum ScriptWindowKind : byte

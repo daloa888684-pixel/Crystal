@@ -413,6 +413,9 @@ namespace Server.MirNetwork
                     if (Stage == GameStage.Game && Player != null && ScriptUiVersion != 0)
                         ScriptUiRuntime.Click(Player, (C.ScriptUiClick)p);
                     break;
+                case (short)ClientPacketIds.ScriptPanelClick: //脚本面板（claude/script-panels）
+                    if (Stage == GameStage.Game && Player != null) ScriptPanels.Click(Player, (C.ScriptPanelClick)p);
+                    break;
                 case (short)ClientPacketIds.ItemBoxSlotPut:
                     if (Stage == GameStage.Game && Player != null && SupportsMultiItemBox)
                     {

@@ -312,6 +312,7 @@ namespace Server.MirObjects
             PlayerAttrSystem.OnLogout(this); //自定义BUFF：下线清除/暂停计时（claude/player-attr-buff）
             GomAdminRates.OnLogout(this); //倍率：下线暂停计时（claude/gom-admin-rates）
             ScriptUiRuntime.Reset(this);
+            ScriptPanels.Forget(this);
             personalTimers.Clear();
 
             if (CurrentMap != null && CurrentMap.ValidPoint(CurrentLocation))
@@ -5020,6 +5021,14 @@ namespace Server.MirObjects
 
             // 同一次执行已经停下，排在后面的页也不再跑。脚本已经撤掉的跳过。
             if (page.Length == 0 || action?.ScriptRun?.Stopped == true || !Envir.Scripts.TryGetValue(scriptid, out var script)) return;
+
+            // 面板里的页跳转过来的，接着在那个面板里跑（claude/script-panels）
+            if (action?.ScriptPanel != null && (data.Count == 3 || data.Count == 4 && data[3] is NPCScript.EtDelay))
+            {
+                string argument = data.Count == 4 ? ((NPCScript.EtDelay)data[3]).Argument : null;
+                string next = argument == null ? page : $"{page.Trim('[', ']')}(\"{argument}\")";
+                if (ScriptPanels.Resume(this, action.ScriptPanel, script, next)) return;
+            }
 
             NPCDelayed = true;
             try

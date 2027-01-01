@@ -47,6 +47,8 @@ namespace Server.MirObjects
         internal NPCPage ScriptOrigin;
         internal bool ScriptBackground;
         internal bool AllowDeadNpc;
+        // 脚本面板里的页跳转时带着走：接着在那个面板里跑（claude/script-panels）
+        internal ScriptPanels.Target ScriptPanel;
 
         public DelayedAction(DelayedType type, long time, params object[] p)
         {

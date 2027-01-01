@@ -6,7 +6,7 @@ namespace Server.MirObjects
     public partial class PlayerObject
     {
         /// <summary>排版标签里的 item=物品名：换成编号，并把物品资料先发给客户端，鼠标指上去才看得到属性。</summary>
-        private void SendNpcLayoutItems(S.NPCResponse response)
+        internal void SendNpcLayoutItems(S.NPCResponse response)
         {
             var items = new List<int>();
             for (int i = 0; i < response.Page.Count; i++)

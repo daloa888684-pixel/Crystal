@@ -132,6 +132,9 @@ namespace Server.MirObjects
             ["UIICON"] = (9, 9),
             ["UIOPTIONS"] = (5, 5),
             ["UIPERSIST"] = (3, 3),
+            ["ADDDLG"] = (9, 10),
+            ["REFRESHDLG"] = (2, 3),
+            ["DELDLG"] = (2, 2),
         };
 
         private bool ParseGomPlayerCheck(string command, string line)
@@ -171,6 +174,9 @@ namespace Server.MirObjects
                      command.Equals("UIICON", StringComparison.OrdinalIgnoreCase)) &&
                     ScriptUiRuntime.ButtonPage(tokens[8]) is string page)
                     Page.ExternalCallbacks.Add(page);
+                int panelPage = command.ToUpperInvariant() switch { "ADDDLG" => 8, "REFRESHDLG" => 2, _ => 0 };
+                if (panelPage > 0 && tokens.ElementAtOrDefault(panelPage)?.StartsWith('@') == true && NPCScript.TryFlowTarget(tokens[panelPage], false, out var panel))
+                    Page.ExternalCallbacks.Add(panel.Key);
                 actions.Add(new NPCActions(ActionType.GomPlayer, tokens));
             }
             return true;
@@ -799,6 +805,11 @@ namespace Server.MirObjects
                     if (ScriptUiRuntime.Apply(player, p, original,
                         value => ReplaceValue(player, ScriptVars.ResolveValue(player,value)))) return;
                     break;
+                case "ADDDLG": //脚本面板（claude/script-panels）
+                case "REFRESHDLG":
+                case "DELDLG":
+                    ScriptPanels.Apply(player, p.Select(value => ScriptVars.ResolveValue(player, value)).ToArray());
+                    return;
                 case "SETNEXTDAMAGE":
                     if (TryPlayerAmount(player, p[1], out int nextDamage))
                     {

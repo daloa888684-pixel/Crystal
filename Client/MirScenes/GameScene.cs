@@ -1278,6 +1278,7 @@ namespace Client.MirScenes
 
             CheckHeldItem();
             CharacterDialog?.BagPanel?.RedrawIfOpenedLate();
+            FollowScriptPanels();
             _lineNoticeBanner.Process();
             _scriptNoticeOverlay.Tick();
             TickPickup();
@@ -1735,6 +1736,9 @@ namespace Client.MirScenes
                     break;
                 case (short)ServerPacketIds.ScriptUiStyle:
                     StyleScriptUi((S.ScriptUiStyle)p);
+                    break;
+                case (short)ServerPacketIds.ScriptPanel:
+                    ReceiveScriptPanel((S.ScriptPanel)p);
                     break;
                 case (short)ServerPacketIds.ScriptEquipmentSlotText:
                     CharacterDialog?.SetScriptEquipmentText((S.ScriptEquipmentSlotText)p);

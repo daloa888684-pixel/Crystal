@@ -183,6 +183,8 @@ public abstract class Packet
                 return new C.ItemBoxSlotPut();
             case (short)ClientPacketIds.ScriptUiClick:
                 return new C.ScriptUiClick();
+            case (short)ClientPacketIds.ScriptPanelClick:
+                return new C.ScriptPanelClick();
             case (short)ClientPacketIds.ScriptUiSubmit:
                 return new C.ScriptUiSubmit();
             case (short)ClientPacketIds.MainButtonClick: //主界面常驻按钮（claude/main-buttons）
@@ -1128,6 +1130,8 @@ public abstract class Packet
                 return new S.ScriptUiPatch();
             case (short)ServerPacketIds.ScriptUiStyle:
                 return new S.ScriptUiStyle();
+            case (short)ServerPacketIds.ScriptPanel:
+                return new S.ScriptPanel();
             case (short)ServerPacketIds.CustomBuffDefs: //人物属性和自定义BUFF（claude/player-attr-buff）
                 return new S.CustomBuffDefs();
             case (short)ServerPacketIds.PlayerAttrState:
