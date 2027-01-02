@@ -10,6 +10,12 @@ namespace Server.MirObjects
         private static readonly Dictionary<string, Func<PlayerObject, string>> OldGomValueReaders = new(StringComparer.OrdinalIgnoreCase)
         {
             ["DRESS"] = player => WornName(player, EquipmentSlot.Armour),
+            ["SDRESS"] = player =>
+            {
+                int slot = GomSlot(player, "17");
+                return slot >= 0 && player.Info.Equipment[slot]?.Info is { Type: ItemType.FashionArmour } fashion
+                    ? fashion.Name : string.Empty;
+            },
             ["RIGHTHAND"] = player => WornName(player, EquipmentSlot.Torch),
             ["BUJUK"] = player => WornName(player, EquipmentSlot.Amulet),
             ["CHARM"] = player => WornName(player, EquipmentSlot.Stone),
