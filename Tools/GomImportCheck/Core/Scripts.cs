@@ -184,6 +184,7 @@ public sealed partial class ScriptConverter
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
         _rewriter.Skills.ReadServer(server);
+        ReadApprovedSocketGems(server);
         PrepareButtons(server);
         PrepareOnlineNames();
         NameCalls();
@@ -445,6 +446,16 @@ public sealed partial class ScriptConverter
                 Directive(line, number, index);
                 continue;
             }
+            if (!robot && section == Section.Act && SocketPair(page, index, line) is { } move)
+            {
+                var (nextNumber, nextText) = page.Lines[++index];
+                Report("命令", First(line), Outcome.Auto, doc.Name, number, line, move, "已核实同一件宝石，由引擎一次转移实物");
+                Report("命令", First(nextText), Outcome.Auto, doc.Name, nextNumber, nextText, move, "并入同一笔实物转移");
+                output.Add(move);
+                done.Add(block);
+                heavy.Add(block);
+                continue;
+            }
             switch (section)
             {
                 case Section.Say or Section.ElseSay: say.Add((number, line)); break;
@@ -652,6 +663,8 @@ public sealed partial class ScriptConverter
             string note = rewrite.Note;
             string category = check ? "检测" : "命令";
             string trouble = rewrite.Outcome == Outcome.No ? "" : Trouble(line, check);
+            if (!check && rewrite.Name == "SOCKETABLEITEM")
+                trouble = "镶嵌没有可确认的同一宝石收发组合";
             bool grant = !check && (IsGrant(rewrite.Name) || EquipmentSkill(rewrite.Name, Key(doc, page)));
             if (!check && trouble.Length == 0 && _result.Database.ItemNames.Count > 0 &&
                 ItemCommands.Match(TextFile.StripComment(line)) is { Success: true } item && Unknown(item.Groups[3].Value))
@@ -680,6 +693,7 @@ public sealed partial class ScriptConverter
                     skip ? reason + "。免费发奖跳过这一句，涉及扣费或消耗则停用交易" : reason, skip);
                 output.Add($"; [不支持] {line}");
                 if (skip) missing.Add((new(number, line, reason, false, block), section == Section.ElseAct));
+                else if (rewrite.Name == "SOCKETABLEITEM") Halt(number, line, "镶嵌收发与宝石身份无法合并核对", whole: true);
                 else if (rewrite.Name == "SKILLLEVEL") Halt(number, line, reason);
                 else if (check) Halt(number, line, trouble.Length > 0 ? trouble : "这个条件认不出，成不成立不知道", check: true);
                 else if (Deducts(rewrite.Name, line)) Halt(number, line, trouble.Length > 0 ? trouble : "是扣东西的，认不出就没扣", true);
