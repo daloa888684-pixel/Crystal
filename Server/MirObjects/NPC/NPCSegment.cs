@@ -1656,6 +1656,10 @@ namespace Server.MirObjects
                     newValue = player.Info.Equipment[(int)EquipmentSlot.Weapon] != null ?
                         player.Info.Equipment[(int)EquipmentSlot.Weapon].FriendlyName : GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoWeapon);
                     break;
+                case "SWEAPON":
+                    int fashionWeaponSlot = GomSlot(player, "18");
+                    return fashionWeaponSlot >= 0 && player.Info.Equipment[fashionWeaponSlot]?.Info is { Type: ItemType.FashionWeapon } fashionWeapon
+                        ? fashionWeapon.Name : string.Empty;
                 case "RING_L":
                     newValue = player.Info.Equipment[(int)EquipmentSlot.RingL] != null ?
                         player.Info.Equipment[(int)EquipmentSlot.RingL].FriendlyName : GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.NoRing);
