@@ -330,12 +330,14 @@ public sealed class DataConverter
                 bool merchant = name == "Merchant.txt";
                 if (!merchant && c.Length >= 7) c = [c[0], c[2], c[3], c[4], c[0], c[5], c[6]];
                 if (c.Length < 7 || !Int(c[2], out int x) || !Int(c[3], out int y) || !ushort.TryParse(c[6], out ushort look)) { failed++; Bad(title, name, i + 1, line, "列数不够或者数字写错"); continue; }
-                string script = $"{folder}/{c[0]}-{c[1]}.txt";
-                if (_version.Find(script) == null && _version.Find($"{folder}/{c[0]}.txt") != null) script = $"{folder}/{c[0]}.txt";
+                string stem = c[0].Replace('\\', '/');
+                string specific = $"{folder}/{stem}-{c[1]}.txt";
+                string common = $"{folder}/{stem}.txt";
+                string script = _version.Find(specific) == null && _version.Find(common) != null ? common : specific;
                 if (Maps.Count > 0 && !Maps.Contains(c[1])) { failed++; _result.Missing.Add(new("地图", c[1], name, i + 1, line)); Bad(title, name, i + 1, line, "地图没有登记，引擎导入时会丢掉这个 NPC"); continue; }
                 if (_version.Find(script) == null) _result.Missing.Add(new("脚本文件", script, name, i + 1, "NPC 没有脚本，点了没反应：" + line));
                 _result.Sources.Npcs.Add(new(name, i + 1, c[4], Real(c[1]), _version.RealName(script) ?? script,
-                    $"{folder}/{c[0]}-{c[1]}.txt", $"{folder}/{c[0]}.txt", x, y));
+                    specific, common, x, y));
                 string output = ScriptConverter.NpcPath(_version.RealName(script) ?? script)["Envir/NPCs/".Length..^4].Replace('/', '\\').Replace(',', '，');
                 CheckImageNumber(Import.LookBook.Npc, name, i + 1, c[4], c[6]);
                 rows.Add($"新{++index},{output},{Real(c[1])},{x},{y},{c[4].Replace(',', '，')},{look},{rate(script)},False,0,False,False,0,0,False,0,0,0,0");

@@ -127,6 +127,12 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--NPC路径核对"])
+    {
+        NpcScriptPathTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--同名核对"])
     {
         MappingChecksTests.Run(work, ImportSamples.Server(Path.Combine(work, "样例底板")), Check);
@@ -270,6 +276,7 @@ try
     await ScriptButtonTests.Run(work, self, Check);
     ScriptButtonTests.Config(work, Check);
     InputCallbackAuditTests.Run(Check);
+    NpcScriptPathTests.Run(work, Check);
     Whole();
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);
