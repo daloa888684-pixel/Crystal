@@ -10,6 +10,29 @@ public sealed partial class Rewriter
     private static readonly Regex DashedToken = new(@"<\$C?STR\(\s*([NS]\$[^()\s<>]*-[^()\s<>]*)\s*\)>", VarOptions);
     private static readonly Regex ReservedName = new(@"GOM_[NS]_[\p{L}\p{N}_]+", VarOptions);
     private readonly HashSet<string> _reserved = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Regex GlobalDeclaration = new(@"^\s*VAR\s+(\S+)\s+GLOBAL\s+([\p{L}\p{N}_]+)(?:\s|$)", VarOptions);
+    private readonly HashSet<string> _globalText = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _globalNonText = new(StringComparer.OrdinalIgnoreCase);
+
+    internal void ReadGlobalDeclarations(IEnumerable<string> lines)
+    {
+        foreach (string line in lines)
+        {
+            var declaration = GlobalDeclaration.Match(TextFile.StripComment(line));
+            if (!declaration.Success) continue;
+            string kind = declaration.Groups[1].Value.ToUpperInvariant();
+            string name = declaration.Groups[2].Value;
+            if (kind is "STRING" or "STR" or "字符串") _globalText.Add(name);
+            else _globalNonText.Add(name);
+        }
+    }
+
+    private Plan? ClearNamedGlobalText(string[] parts)
+    {
+        if (parts is not [var scope, var name, "="] || !scope.Equals("GLOBAL", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!_globalText.Contains(name) || _globalNonText.Contains(name)) return null;
+        return new([$"CALCVAR GLOBAL {name} = \"\""], "已声明的全局文字变量可明确赋成空串");
+    }
 
     // 同一变量可以先读后写，或在另一份文件中出现。先检查命名空间，不能把已有的两个名字合并。
     internal void ReserveNames(IEnumerable<string> lines)
