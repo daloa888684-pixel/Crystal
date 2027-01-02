@@ -396,8 +396,16 @@ public sealed partial class Rewriter
             "声望" or "荣誉" or "经验" => No($"引擎不能这样收{p[0]}，照搬会去找一件叫“{p[0]}”的物品，等于没收"),
             _ => null,
         };
-        rules["MUL"] = rules["DIV"] = (p, line) => p.Length == 2
-            ? new([$"{Regex.Match(line, @"^\S+").Value} {p[0]} <$STR({p[0]})> {p[1]}"], "引擎要写三个：结果 数1 数2") : null;
+        rules["MUL"] = rules["DIV"] = (p, line) =>
+        {
+            if (p is not [var target, var factor]) return null;
+            string command = Regex.Match(line, @"^\S+").Value;
+            if (_etItemAttributes && command.Equals("MUL", StringComparison.OrdinalIgnoreCase) &&
+                Regex.Match(target, @"^<\$STR\((N\$[\p{L}\p{N}_]+)\)>$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+                    is { Success: true } named)
+                target = named.Groups[1].Value;
+            return new([$"{command} {target} <$STR({target})> {factor}"], "引擎要写三个：结果 数1 数2");
+        };
         rules["PERCENT"] = (p, line) => p.Length == 2
             ? new([$"PERCENT {p[0]} <$STR({p[0]})> {p[1]}"], "按“第一个数占第二个数的百分之几”改的。这种写法各个 GOM 版本说法不一，进游戏对一下得数", true) : null;
         rules["SUM"] = (p, line) => _engine.Probe(line, false).Verdict == Verdict.Ok ? null : No("SUM 把结果放在哪个变量，各个 GOM 版本不一样，不敢猜。改成 MOV 和 INC 就行");

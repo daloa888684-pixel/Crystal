@@ -15,6 +15,10 @@ internal static class EquipmentSyntaxTests
         using var engine = new Engine();
         var legacy = new Rewriter(engine, []);
         var et = new Rewriter(engine, [], etItemAttributes: true);
+        Check(et, "MUL <$STR(N$样例数)> <$STR(N$比例)>", "MUL N$样例数 <$STR(N$样例数)> <$STR(N$比例)>", false);
+        Check(et, "MUL N$样例数 2", "MUL N$样例数 <$STR(N$样例数)> 2", false);
+        Check(et, "MUL <$STR(S$样例文)> 2", null, false);
+        Check(legacy, "MUL <$STR(N$样例数)> 2", null, false);
         Check(et, "CHECKLUCKPOINT > 9", "CHECKLUCKYPOINT > 9", true);
         Check(et, "CHECKLUCKPOINT = 9", "CHECKLUCKYPOINT = 9", true);
         Check(et, "CHECKLUCKPOINT < 9", "CHECKLUCKYPOINT < 9", true);
