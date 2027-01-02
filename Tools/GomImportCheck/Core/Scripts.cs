@@ -247,6 +247,7 @@ public sealed partial class ScriptConverter
         ProtectRebirths(bodies);
         ProtectEtCreditExchanges(bodies);
         ReadTradePages(bodies);
+        ProtectEtPointRecycling(bodies, server);
         foreach (var (doc, pages) in bodies.Where(b => b.Key.Kind == ScriptKind.Npc))
             for (int i = 0; i < pages.Count; i++) pages[i] = (pages[i].Page, pages[i].Label, ClearOnOpen(doc, pages[i].Page, pages[i].Lines));
         foreach (var (doc, pages) in bodies.Where(b => b.Key.Kind == ScriptKind.Diary)) WriteDiary(doc, pages);
