@@ -80,13 +80,18 @@ internal sealed class ScriptRun
     internal static bool InMonsterPage => now.Run != null && now.Monsters > 0;
 
     /// <summary>判断、动作和循环的每一圈各算一步。</summary>
-    internal static void Step()
+    internal static void Step() => ReserveSteps(1);
+
+    /// <summary>先计入连续执行所需的步数，确保收取至升重之间不会再被步数上限打断。</summary>
+    internal static void ReserveSteps(int count)
     {
         var run = now.Run;
         if (run == null) return;
         if (run.stopped) throw new ScriptStopException(null);
-        if (++run.steps <= StepLimit) return;
-        run.Stop($"这一次执行超过 {StepLimit} 步，已停下。请检查循环有没有结束条件，上限在 Configs/ScriptLimits.ini");
+        int limit = StepLimit;
+        if (count > limit - run.steps)
+            run.Stop($"这一次执行超过 {limit} 步，已停下。请检查循环有没有结束条件，上限在 Configs/ScriptLimits.ini");
+        run.steps += count;
     }
 
     /// <summary>跳到别的页。马上就跑的算在这一次里，延时的到点另算。</summary>

@@ -5,7 +5,7 @@ using S = ServerPackets;
 
 namespace Regression;
 
-internal sealed class SkillRankFixture : FixtureProfile
+internal class SkillRankFixture : FixtureProfile
 {
     public override string Name => "skill-ranks";
 
@@ -49,8 +49,48 @@ internal sealed class SkillRankFixture : FixtureProfile
     }
 }
 
+internal sealed class SkillRankBudgetFixture : SkillRankFixture
+{
+    public override string Name => "skill-rank-budget";
+
+    public override void Config() => File.WriteAllText(Path.Combine(Server.Settings.ConfigPath, "ScriptLimits.ini"),
+        "[Limits]\nStepLimit=100\n");
+
+    public override void Scripts()
+    {
+        const string upgrade = "TAKEGOLD 7\nSKILLLEVEL Thrusting + 1 1";
+        static string Checks(int count) => string.Join("\n", Enumerable.Repeat("CHECKSKILL Thrusting = 0 1", count));
+        GuideScript(OldGomPages.Script(
+            ("不足", Checks(98), upgrade, ""),
+            ("恰好", Checks(97), upgrade, ""),
+            ("查重", "CHECKSKILL Thrusting >= 0 1 N10 N11", "", "-<$STR(N11)>")));
+    }
+}
+
 internal static partial class Scenarios
 {
+    [Scenario(1611, "技能升重先核对步数和费用")]
+    public static async Task<string> SkillRankBudget(string root, string evidence, CancellationToken token)
+    {
+        const int port = Lab.FirstPort;
+        string report = Path.Combine(evidence, "升重步数");
+        await using var lab = new Lab(root, report);
+        await lab.Start(port, token, "skill-rank-budget");
+        using var bot = await Join(1, port, false, token);
+
+        await OldGomPages.Stops(bot, "不足", token);
+        await OldGomPages.Page(bot, "查重", "Y-0", token);
+        Check.That(bot.Gold == Fixture.StartingGold, "步数不足时扣了金币");
+
+        // 升重正好用完步数，后面的回执不再执行；另开一页读回。
+        await OldGomPages.Stops(bot, "恰好", token);
+        await OldGomPages.Page(bot, "查重", "Y-1", token);
+        Check.That(bot.Gold == Fixture.StartingGold - 7, "步数刚好足够时应只扣一次费用");
+        Check.That(bot.Bag.GetValueOrDefault(bot.InitialInventory[0]!.UniqueID)?.Count == 115, "不应扣除材料");
+        await lab.Stop();
+        OldGomPages.Logs(Path.Combine(report, $"server-{port}.log"), "RegressionGuide.txt", "SKILLLEVEL", "超过 100 步");
+        return "步数不足时金币和零重都保留，恰好足够时只扣一次费用并升一重，物品保留";
+    }
     [Scenario(1610, "技能重数、残页和角色存盘同批恢复及重试")]
     public static async Task<string> SkillRankSave(string root, string evidence, CancellationToken token)
     {

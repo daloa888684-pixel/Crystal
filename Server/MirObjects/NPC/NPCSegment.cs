@@ -3515,12 +3515,19 @@ namespace Server.MirObjects
                 return;
             }
             using var segmentJumps = ScriptRun.BeginSegment();
+            int reservedRankSteps = 0;
+            if (rankChange is { Paid: true })
+            {
+                reservedRankSteps = acts.IndexOf(rankChange.Action) + 1;
+                using var rankLocation = (rankChange.Action.Source with { Role = player.Name, Page = Page?.Key }).Enter();
+                ScriptRun.ReserveSteps(reservedRankSteps);
+            }
 
             for (var i = 0; i < acts.Count; i++)
             {
                 NPCActions act = acts[i];
                 using var scriptLocation = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
-                ScriptRun.Step();
+                if (i >= reservedRankSteps) ScriptRun.Step();
                 if (rankChange != null && ReferenceEquals(rankChange.Action, act))
                 {
                     rankChange.Apply(player);
