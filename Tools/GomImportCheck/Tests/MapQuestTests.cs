@@ -15,15 +15,19 @@ internal static class MapQuestTests
     {
         void Test(string what, bool ok, string detail = "") => check("地图任务：" + what, ok, detail);
         string version = ImportSamples.Version(Path.Combine(work, "地图任务版本"));
+        string monsters = Path.Combine(version, "Mud2", "DB", "Monster.csv");
+        string roster = File.ReadAllText(monsters, Samples.Gbk);
+        string example = roster.Split('\n').Single(line => line.StartsWith("样例鸡,", StringComparison.Ordinal)).TrimEnd();
+        File.WriteAllText(monsters, roster.TrimEnd() + "\r\n" + example.Replace("样例鸡,", "【样例】·鸡,") + "\r\n", Samples.Gbk);
         string envir = Path.Combine(version, "Mir200", "Envir");
         void Put(string file, string text) => File.WriteAllText(Path.Combine(envir, file), text, Samples.Gbk);
         string Global(ScanResult r) => r.Output.GetValueOrDefault("Envir/NPCs/00Default.txt", "");
-        Put("MapQuest_def/QManage.txt", "[@_MapEnter(0)]\n#ACT\nSET [705] 1\nBREAK\n[@_KillMob(样例鸡)]\n#ACT\nSET [706] 1\nBREAK\n");
+        Put("MapQuest_def/QManage.txt", "[@_MapEnter(0)]\n#ACT\nSET [705] 1\nBREAK\n[@_KillMob(【样例】·鸡)]\n#ACT\nSET [706] 1\nBREAK\n");
         Put("Market_Def/QFunction-0.txt", "[@GomMapQuest_1]\n#ACT\nSET [709] 1\nBREAK\n");
         const string table = "MapQuest.txt";
         string Page(int bit) => $"[@main]\n#IF\nCHECK [{bit}] 1\n#ACT\nSET [{bit + 2}] 1\n#IF\n#ACT\nSET [{bit}] 1\nBREAK\n";
         Put("MapQuest_def/入城.txt", Page(701));
-        Put("MapQuest_def/猎物.txt", Page(702));
+        Put("MapQuest_def/5.【样例】.txt", Page(702));
         Put("MapQuest_def/空白.txt", "[@main]\n");
         Put("MapQuest_def/未完.txt", "[@main]\n#IF\nCHECKQAUNKNOWN 1\n#ACT\nSET [704] 1\n");
         Put("MapQuest_def/别页.txt", "[@别页]\n#ACT\nSET [704] 1\n");
@@ -37,10 +41,10 @@ internal static class MapQuestTests
             !Global(before).Contains("SET [701]") && !before.Findings.Any(f => f.File == table));
 
         string[] invalid = [
-            "0 [15] 0 * 样例药 猎物", "0 [15] 0 样例鸡 * 猎物 其他", "0 [15] 2 * * 入城", "0 [1999] 0 * * 入城",
-            "0 [A] 0 * * 入城", "0 [15] 0 * * ../入城", "0 [15] 0 * * 空白", "0 [15] 0 * * 别页",
-            "0 [15] 0 * * 未完", "0 [15] 0 * * 未定义", "没这张图 [15] 0 * * 入城", "0 [15] 0 没这只怪 * 猎物",
-            "0 [15] 0 * * QManage", "0 [15] 0 样例鸡) * 猎物", "0 [15] 0 * * 两页", "0 [15] 0 * * 冲突", "0 [15] 0 * * 缺物"
+            "0 [15] 0 * 样例药 5.【样例】", "0 [15] 0 【样例】·鸡 * 5.【样例】 其他", "0 [15] 2 * * 入城", "0 [1999] 0 * * 入城",
+            "0 [A] 0 * * 入城", "0 [15] 0 * * ../入城", "0 [15] 0 * * 5..【样例】", "0 [15] 0 * * 空白", "0 [15] 0 * * 别页",
+            "0 [15] 0 * * 未完", "0 [15] 0 * * 未定义", "没这张图 [15] 0 * * 入城", "0 [15] 0 没这只怪 * 5.【样例】",
+            "0 [15] 0 * * QManage", "0 [15] 0 【样例】·鸡) * 5.【样例】", "0 [15] 0 * * 两页", "0 [15] 0 * * 冲突", "0 [15] 0 * * 缺物"
         ];
         Put(table, "; 只读核对\n\n" + string.Join('\n', invalid));
         var stopped = Scanner.Scan(version, _ => { });
@@ -52,13 +56,13 @@ internal static class MapQuestTests
         var edges = Scanner.Scan(version, _ => { });
         Test("边界标记、大小写和混合坏行", Global(edges).Contains("MapEnter(N0)") &&
             Global(edges).Contains("CHECK [0] 0") && Global(edges).Contains("CHECK [1998] 0") && !Global(edges).Contains("SET [708]"));
-        const string rules = "; 自动任务\n0 [701] 0 * * 入城 ; 安全区\n0\t[702]\t0\t样例鸡\t*\t猎物.txt\n" +
-            "0 [0702] 0 样例鸡 * 猎物\n0 [701] 1 * * 后续\n0 [702] 1 样例鸡 * 统计\n";
+        const string rules = "; 自动任务\n0 [701] 0 * * 入城 ; 安全区\n0\t[702]\t0\t【样例】·鸡\t*\t5.【样例】.txt\n" +
+            "0 [0702] 0 【样例】·鸡 * 5.【样例】\n0 [701] 1 * * 后续\n0 [702] 1 【样例】·鸡 * 统计\n";
         Put(table, rules);
         var result = Scanner.Scan(version, _ => { });
         var rows = result.Findings.Where(f => f.File == table).ToArray();
         Test("进图和杀怪两行都列出目标", rows.Length == 5 && rows.All(f => f.Outcome == Outcome.Auto) &&
-            rows[0].After.Contains("MapEnter(0)") && rows[1].After.Contains("KillMob(样例鸡)"), string.Join("；", rows.Select(x => x.Note)));
+            rows[0].After.Contains("MapEnter(0)") && rows[1].After.Contains("KillMob(【样例】·鸡)"), string.Join("；", rows.Select(x => x.Note)));
         Test("重复行只接一次", rows.Length == 5 && rows[2].Note.Contains("重复") && Global(result).Split("CHECK [702] 0").Length == 2);
         Test("引擎复读合成页", !result.LoadProblems.Except(before.LoadProblems).Any() && Global(result).Contains("SET [701]") &&
             Global(result).Contains("SET [702]") && Global(result).Contains("<$MONMAP>"), string.Join("；", result.LoadProblems));
@@ -97,7 +101,7 @@ internal static class MapQuestTests
         Put("Market_Def/QFunction-0.txt", "; 也没有功能页");
         var solo = Scanner.Scan(version, _ => { });
         Test("没有公共脚本时合成触发页", Global(solo).Contains("[@Main]") && Global(solo).Contains("[@_MapEnter(0)]") &&
-            Global(solo).Contains("[@_KillMob(样例鸡)]") && !solo.LoadProblems.Any(p => p.File == "00Default"));
+            Global(solo).Contains("[@_KillMob(【样例】·鸡)]") && !solo.LoadProblems.Any(p => p.File == "00Default"));
 
         using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         string key = Guid.NewGuid().ToString("N")[..12];
@@ -250,12 +254,12 @@ internal static class MapQuestTests
                     }
                     switch (order)
                     {
-                        case "别处击杀": Enter("3"); Kill("样例鸡"); break;
+                        case "别处击杀": Enter("3"); Kill("【样例】·鸡"); break;
                         case "进图": Enter("0"); break;
                         case "再次进图": Enter("3"); Enter("0"); break;
                         case "别的怪": Kill("鹿"); break;
-                        case "击杀后换图": Kill("样例鸡"); Enter("3"); break;
-                        case "再次击杀": Kill("样例鸡"); break;
+                        case "击杀后换图": Kill("【样例】·鸡"); Enter("3"); break;
+                        case "再次击杀": Kill("【样例】·鸡"); break;
                         case "已保存": break;
                         default: throw new InvalidOperationException("未知核对项");
                     }
