@@ -12,6 +12,8 @@ internal static class Pitfalls
     private static readonly Regex Take = new(@"^(TAKE\w*|REDUCE\w*)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex GiveItem = new(@"^GIVE\s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Space = new(@"^(HASBAGSPACE|CHECKBAGSIZE)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex TooltipWithLiteralButton = new(@"^<Text\|(?:[^|>]*\|)*text=＜[^＜＞|]*｜[^＜＞|]*/(?<target>~?@[^/\s＜＞|]+)＞>$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Move = new(@"^(MAPMOVE|MOVE|MAP|TELEPORT)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     /// <summary>GOM 的武器、衣服、头盔、首饰、腰带、鞋子、宝石、勋章。</summary>
     private static readonly HashSet<int> Worn = [5, 6, 10, 11, 15, 19, 20, 21, 22, 23, 24, 26, 30, 52, 53, 54, 62, 63, 64];
@@ -42,6 +44,10 @@ internal static class Pitfalls
                 if (section is "#SAY" or "#ELSESAY")
                 {
                     talk++;
+                    if (file.StartsWith("NPCs/", StringComparison.OrdinalIgnoreCase) &&
+                        TooltipWithLiteralButton.Match(line) is { Success: true } button)
+                        Add("提示中的按钮成了文字", button.Groups["target"].Value,
+                            "对话行里只剩原按钮字样。请核对原提示与跳转，收费入口先核对扣收和发放");
                     if (moved && Regex.IsMatch(line, @"<[^<>]*/@(?!exit)", RegexOptions.IgnoreCase)) { Add("传送以后还有按钮", line, "人已经不在 NPC 旁边了，按钮点了没反应。把按钮放到传送前面"); moved = false; }
                     continue;
                 }
