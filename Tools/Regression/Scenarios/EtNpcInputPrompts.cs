@@ -46,8 +46,17 @@ internal static partial class Scenarios
         firstGuide = await OpenGuide(first, token);
         await first.Select(firstGuide, "@@InputString1", token);
         var blank = await first.Expect<S.NPCRequestInput>(token);
+        Check.That(string.IsNullOrEmpty(blank.Prompt), "普通输入框应该保留客户端默认标题");
         await Answer(first, blank, "");
         await Reply(first, "QA-ET-01:");
+
+        firstGuide = await OpenGuide(first, token);
+        await first.Select(firstGuide, "@@InputString2(请输入 shop 名称)", token);
+        var captioned = await first.Expect<S.NPCRequestInput>(token);
+        Check.That(captioned.Prompt == "请输入 shop 名称" && captioned.PageName.StartsWith("[!ETINPUT:", StringComparison.Ordinal),
+            "带括号的旧式入口应发出原大小写标题并绑定到单 @ 回调");
+        await Answer(first, captioned, "甲铺");
+        await Reply(first, "QA-ET-02:甲铺");
 
         firstGuide = await OpenGuide(first, token);
         await first.Select(firstGuide, "@Missing", token);

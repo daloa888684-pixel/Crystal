@@ -369,7 +369,7 @@ namespace Server.MirObjects
             for (int i = 0; i < buttons.Count; i++)
             {
                 string section = buttons[i];
-                if (TryEtInputPage(section, out string input, out _) &&
+                if (TryEtInputPage(section, out string input, out _, out _) &&
                     lines.Contains(input, StringComparer.OrdinalIgnoreCase) &&
                     !buttons.Contains(input, StringComparer.OrdinalIgnoreCase)) buttons.Add(input);
                 if (section.Contains(',') && !section.Contains('(') && TryFlowTarget(section, true, out var link))
@@ -641,7 +641,7 @@ namespace Server.MirObjects
                                     gotoButtons.Add(string.Format("[{0}]", parts[2].ToUpper()));
                                 break;
                             case "ETOPENINPUTBOX":
-                                if (TryEtInputPage(parts[1], out string inputPage, out _)) gotoButtons.Add(inputPage);
+                                if (TryEtInputPage(parts[1], out string inputPage, out _, out _)) gotoButtons.Add(inputPage);
                                 break;
                             case "SENDCENTERMSG":
                             case "SENDDELAYMSG":
@@ -1058,7 +1058,7 @@ namespace Server.MirObjects
             {
                 player.CancelEtNpcInput();
                 if (ScriptRun.Background) (player.NPCObjectID, player.NPCScriptID) = (objectID, ScriptID); // 前一页已经还给原来的 NPC，填完要对得上
-                if (!HasFlowPage(key) && RequestEtInput(player, objectID, player.NPCPage, key)) return;
+                if (!HasFlowPage(key) && RequestEtInput(player, objectID, player.NPCPage, rawKey)) return;
                 player.Enqueue(new S.NPCRequestInput { NPCID = player.NPCObjectID, PageName = key });
                 return;
             }

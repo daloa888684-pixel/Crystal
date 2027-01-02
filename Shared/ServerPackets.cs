@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 
 namespace ServerPackets
@@ -6543,16 +6543,21 @@ namespace ServerPackets
 
         public uint NPCID;
         public string PageName;
+        public string Prompt;
 
         protected override void ReadPacket(BinaryReader reader)
         {
             NPCID = reader.ReadUInt32();
             PageName = reader.ReadString();
+            if (reader.BaseStream.Position < reader.BaseStream.Length)
+                Prompt = reader.ReadString();
         }
         protected override void WritePacket(BinaryWriter writer)
         {
             writer.Write(NPCID);
             writer.Write(PageName);
+            if (!string.IsNullOrWhiteSpace(Prompt))
+                writer.Write(Prompt);
         }
     }
 

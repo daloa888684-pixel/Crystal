@@ -1,7 +1,7 @@
 [@Main]
 #SAY
 <直接输入/@Prompt> <店铺名称/@@InputString1> <旧版输入/@@Manual> <普通页/@Another>
-<找不到回调/@Missing>
+<带标题的输入/@@InputString2(请输入 shop 名称)> <找不到回调/@Missing>
 
 [@Prompt]
 #ACT
@@ -20,6 +20,10 @@ LOCALMESSAGE "QA-ET-22:<$STR(S22)>|%INPUTSTR" System
 [@InputString1]
 #ACT
 LOCALMESSAGE "QA-ET-01:<$STR(S1)>" System
+
+[@InputString2]
+#ACT
+LOCALMESSAGE "QA-ET-02:<$STR(S2)>" System
 
 [@@Manual]
 #ACT
