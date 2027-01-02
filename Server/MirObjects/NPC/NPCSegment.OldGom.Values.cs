@@ -27,6 +27,8 @@ namespace Server.MirObjects
             ["OWNERGUILD"] = player => ScriptCastle(player, string.Empty)?.Guild?.Name ?? string.Empty,
             ["LORD"] = player => ScriptCastle(player, string.Empty)?.Guild?.Ranks.FirstOrDefault()?.Members.FirstOrDefault()?.Name ?? string.Empty,
             ["TODAYINCOME"] = player => (ScriptCastle(player, string.Empty)?.GuildInfo.TodayIncome ?? 0).ToString(CultureInfo.InvariantCulture),
+            ["CASTLEWARDATE"] = player => ScriptCastle(player, string.Empty)?.ScriptWarDisplayStart(Envir.Now)
+                ?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "未安排",
             ["CASTLEDOORSTATE"] = player => ScriptCastle(player, string.Empty) is not { } castle ? string.Empty :
                 castle.CheckScriptGate("开启", string.Empty) ? "开启" : castle.CheckScriptGate("关闭", string.Empty) ? "关闭" :
                 castle.CheckScriptGate("损坏", string.Empty) ? "损坏" : string.Empty,
