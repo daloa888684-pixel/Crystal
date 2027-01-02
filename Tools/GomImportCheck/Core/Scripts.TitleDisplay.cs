@@ -7,6 +7,38 @@ public sealed partial class ScriptConverter
     private static readonly Regex OnlineCall = new(@"^GMEXECUTE\s+TRIGGER\s+@([\p{L}\d_]{1,48})$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private readonly HashSet<string> _onlineNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _configuredTitles = new(StringComparer.OrdinalIgnoreCase);
+
+    private void ReadConfiguredTitles(string? server)
+    {
+        if (string.IsNullOrEmpty(server)) return;
+        string path = Path.Combine(server, "Configs", "Titles.txt");
+        if (!File.Exists(path)) return;
+
+        var rows = File.ReadLines(path).Select(line => line.Split('|'))
+            .Where(parts => parts.Length >= 2 && short.TryParse(parts[0].Trim(), out short index) && index > 0)
+            .Select(parts => (Id: short.Parse(parts[0].Trim()), Name: parts[1].Trim())).ToArray();
+        foreach (var row in rows)
+        {
+            if (rows.Count(other => other.Id == row.Id) != 1) continue;
+            _configuredTitles.Add(row.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (row.Name.Length > 0 && !row.Name.All(char.IsDigit) &&
+                rows.Count(other => other.Name.Equals(row.Name, StringComparison.OrdinalIgnoreCase)) == 1)
+                _configuredTitles.Add(row.Name);
+        }
+    }
+
+    private static bool TryWornTitle(string line, out string title)
+    {
+        string[] words = TextFile.Columns(TextFile.StripComment(line));
+        if (words is [_, var name, "1"])
+        {
+            title = name.Trim('"');
+            return title.Length > 0;
+        }
+        title = "";
+        return false;
+    }
 
     // 只接独立的、唯一的全局页。不把定时文件当成一个有 GM 权限的玩家。
     private void PrepareOnlineNames()

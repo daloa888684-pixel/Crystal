@@ -33,6 +33,7 @@ namespace Server.MirEnvir
         public short Weapon = -1;  //时装：武器外观，-1 不改
         public byte Wing;          //翅膀：翅膀特效编号（CHumEffect 库编号+1），0 不改
         public string Description = string.Empty;
+        public bool TitleStatsWhileOwned;
     }
 
     /// <summary>
@@ -196,8 +197,10 @@ namespace Server.MirEnvir
         private static void LoadList(string path, byte kind, Dictionary<short, ExtraLookInfo> list)
         {
             list.Clear();
+            int lineNumber = 0;
             foreach (string raw in File.ReadAllLines(path, Encoding.UTF8))
             {
+                lineNumber++;
                 string line = raw.Trim();
                 if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("#") || line.StartsWith("//")) continue;
 
@@ -212,6 +215,13 @@ namespace Server.MirEnvir
                         if (p.Length > 2) info.Colour = ParseColour(p[2], Color.Gold);
                         if (p.Length > 3) info.StatsText = p[3].Trim();
                         if (p.Length > 4) info.Description = p[4].Trim();
+                        if (p.Length > 5)
+                        {
+                            string mode = p[5].Trim();
+                            if (mode == "1") info.TitleStatsWhileOwned = true;
+                            else if (mode is not ("" or "0"))
+                                MessageQueue.Instance.Enqueue($"称号配置错误｜{path}｜第 {lineNumber} 行｜持有加成只认 0 或 1");
+                        }
                         break;
                     case 1:
                         if (p.Length > 2 && short.TryParse(p[2].Trim(), out short armour)) info.Armour = armour;
