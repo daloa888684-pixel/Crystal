@@ -12,11 +12,11 @@ public partial class PlayerObject
     private sealed record EtNpcInput(uint Npc, int Script, NPCPage Origin, NPCPage Callback, string Variable, string Token, long Expires);
     private EtNpcInput _etNpcInput;
 
-    internal void BeginEtNpcInput(uint npc, int script, NPCPage origin, NPCPage callback, string variable)
+    internal void BeginEtNpcInput(uint npc, int script, NPCPage origin, NPCPage callback, string variable, string prompt)
     {
         string token = $"{EtPromptPrefix}{Interlocked.Increment(ref _lastEtPrompt):X}]";
         _etNpcInput = new(npc, script, origin, callback, variable, token, Envir.Time + Settings.Minute);
-        Enqueue(new S.NPCRequestInput { NPCID = npc, PageName = token });
+        Enqueue(new S.NPCRequestInput { NPCID = npc, PageName = token, Prompt = prompt });
         NpcAwaitsReply = true;
     }
 

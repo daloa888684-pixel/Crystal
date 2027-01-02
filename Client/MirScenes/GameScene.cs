@@ -1,4 +1,4 @@
-﻿using Client.MirControls;
+using Client.MirControls;
 using Client.MirGraphics;
 using Client.MirNetwork;
 using Client.MirObjects;
@@ -4565,7 +4565,10 @@ namespace Client.MirScenes
         }
         private void NPCRequestInput(S.NPCRequestInput p)
         {
-            MirInputBox inputBox = new MirInputBox(GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PleaseEnterRequiredInformation));
+            string prompt = string.IsNullOrWhiteSpace(p.Prompt)
+                ? GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.PleaseEnterRequiredInformation)
+                : p.Prompt;
+            MirInputBox inputBox = new MirInputBox(prompt);
 
             inputBox.OKButton.Click += (o1, e1) =>
             {
