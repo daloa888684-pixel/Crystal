@@ -98,6 +98,18 @@ public sealed partial class ScriptConverter
         (_engine, _rewriter, _result, _version, _maps) = (engine, rewriter, result, result.Version, maps);
     }
 
+    private Rewrite? EtPickupNameSpaceCheck(string raw, string line)
+    {
+        // 原脚本用末尾全角空格判断拾取物品名。普通的缩进和行尾空白仍是分隔符。
+        var check = Regex.Match(raw, @"^[ \t]*(?:NOT[ \t]+)?CHECKCONTAINSTEXT[ \t]+<\$G_CURRTEMNAME>[ \t]+(\u3000+)[ \t]*$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!check.Success) return null;
+        string converted = $"{line} \"{check.Groups[1].Value}\"";
+        return _engine.Probe(converted, true).Verdict == Verdict.Ok
+            ? new(Outcome.Auto, "CHECKCONTAINSTEXT", [converted], "保留原拾取物品名条件中的全角空格")
+            : null;
+    }
+
     // ---------- 读文件 ----------
 
     private TextFile? Open(string name, string path, bool script)
@@ -709,6 +721,8 @@ public sealed partial class ScriptConverter
             }
             var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
                 ?? (check && luckSlot.HasValue ? EtLuckCheck(line, luckSlot.Value) : null)
+                ?? (check && !robot && !doc.Converted && _rewriter.UsesEtItemAttributes
+                    ? EtPickupNameSpaceCheck(doc.File.Lines[number - 1], line) : null)
                 ?? (section == Section.Act && !robot ? FreeEtThirdStoragePage(doc, page, number, line) : null)
                 ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
