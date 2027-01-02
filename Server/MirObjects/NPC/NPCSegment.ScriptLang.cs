@@ -86,6 +86,7 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "ETSETINDEXEDTEXT":
                 case "STRCAT": case "STRLEN": case "STRSUB": case "STRLEFT": case "STRRIGHT": case "STRPOS":
                 case "STRREPLACE": case "STRTRIM": case "STRUPPER": case "STRLOWER": case "STRITEM": case "STRSPLIT":
                 case "NUMTOSTR": case "GETTIME": case "TIMEDIFF": case "SECTOSTR":
@@ -185,6 +186,16 @@ namespace Server.MirObjects
         {
             string cmd = parts[0].ToUpper();
             if (!IsScriptLangCommand(cmd, false)) return false;
+
+            if (cmd == "ETSETINDEXEDTEXT")
+            {
+                if (parts is not [_, var prefix, var index, var source] || !EtTextVariable(prefix, true, out _) ||
+                    !EtTextVariable(index, false, out _) || !EtTextVariable(source, true, out _))
+                    ScriptPoint.Reject("ETSETINDEXEDTEXT 要写 S$文字前缀 N$整数序号 S$文字来源");
+                else
+                    acts.Add(new NPCActions(ActionType.ScriptLang, cmd, prefix, index, source));
+                return true;
+            }
 
             if (!ScriptVars.Enabled)
             {
@@ -436,6 +447,10 @@ namespace Server.MirObjects
 
         #region 动作
 
+        private static bool EtTextVariable(string name, bool text, out ScriptVars.VarRef variable) =>
+            ScriptVars.TryParseVar(name, out variable) &&
+            name.StartsWith(text ? "S$" : "N$", StringComparison.OrdinalIgnoreCase);
+
         private void RunScriptLangAct(PlayerObject player, IList<string> p)
         {
             if (p.Count < 2) return;
@@ -444,6 +459,26 @@ namespace Server.MirObjects
             switch (cmd)
             {
                 #region 字符串
+                case "ETSETINDEXEDTEXT":
+                    if (player == null)
+                    {
+                        ScriptPoint.Reject("ETSETINDEXEDTEXT 只能写当前角色的文字变量");
+                        return;
+                    }
+                    if (p.Count != 4 || !EtTextVariable(p[2], false, out var index) || !EtTextVariable(p[3], true, out var source))
+                    {
+                        ScriptPoint.Reject("ETSETINDEXEDTEXT 的数字序号或文字来源无效");
+                        return;
+                    }
+                    long suffix = ScriptVars.GetInt(player, index);
+                    if (suffix < 0 || !EtTextVariable(target + suffix.ToString(CultureInfo.InvariantCulture), true, out var destination))
+                    {
+                        ScriptPoint.Reject("ETSETINDEXEDTEXT 的序号不能为负数，带序号的变量名最长 64 个字符");
+                        return;
+                    }
+                    ScriptVars.SetString(player, destination, ScriptVars.GetString(player, source));
+                    return;
+
                 case "STRCAT":
                     {
                         var sb = new StringBuilder();

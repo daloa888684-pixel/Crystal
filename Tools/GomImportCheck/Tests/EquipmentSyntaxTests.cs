@@ -35,6 +35,13 @@ internal static class EquipmentSyntaxTests
         Check(et, "CHECKITEMADDVALUE -1 1 = 2", "CHECKITEMADDVALUE -1 魔御 = 2", true, "项链");
         Check(et, "CHECKITEMADDVALUE -1 1 = 2", null, true);
         Check(et, "CHECKITEMADDVALUE -1 12 = 2", null, true, "项链");
+        const string indexedText = "MOV S$样例列<$STR(N$序号)> <$STR(S$来源)>";
+        Check(et, indexedText, "ETSETINDEXEDTEXT S$样例列 N$序号 S$来源", false);
+        Check(legacy, indexedText, null, false);
+        var scheduled = et.Line(indexedText, false, robot: true);
+        check("定时脚本拒绝按行写个人文字", scheduled.Outcome == Outcome.No, scheduled.Note);
+        Check(et, indexedText.Replace("N$序号", "S$序号", StringComparison.Ordinal), null, false);
+        Check(et, indexedText.Replace("S$来源", "N$来源", StringComparison.Ordinal), null, false);
         Check(et, "CHANGEITEMADDVALUE 2 2 + 1", null, false);
         Check(legacy, "CHECKITEMADDVALUE 3 1 > 4", null, true);
         Check(et, "SETSHOWITEMMSG 0", "; SETSHOWITEMMSG 0（缺少指定穿戴物时默认不弹窗）", false);
