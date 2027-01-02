@@ -18,6 +18,14 @@ public partial class NPCSegment
         foreach (var act in acts)
         {
             var p = act.Params;
+            if (act.Type == ActionType.GomPlayer && p[0] is "ETSOCKETMOVE" or "SOCKETABLEITEM" &&
+                (p[0] == "SOCKETABLEITEM" || acts.Any(other => !ReferenceEquals(other, act) &&
+                    other.Type is not (ActionType.LocalMessage or ActionType.Break))))
+            {
+                using var here = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
+                ScriptPoint.RejectCost("镶嵌只接受独立的实物转移段，费用和其他收发未执行");
+                return false;
+            }
             if (IsRankAction(act)) rankAction ??= act;
             changes |= act.Type is ActionType.RenewLevel or ActionType.SetRebirth || GivesTitle(act);
             // 免费授予、收回称号照常逐句执行。只有同时收款或收料时，才核对整笔晋升。

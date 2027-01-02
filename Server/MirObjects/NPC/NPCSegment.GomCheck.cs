@@ -136,6 +136,10 @@ namespace Server.MirObjects
 
             switch (cmd)
             {
+                case "CHECKDRILLHOLE":
+                case "CHECKSOCKETABLEITEM":
+                    return ParseEtSocketCheck(p, cmd);
+
                 case "CHECKHP":
                 case "CHECKMP":
                 case "CHECKDC":
@@ -365,6 +369,10 @@ namespace Server.MirObjects
             {
                 case "BAD":
                     return false;
+
+                case "CHECKDRILLHOLE":
+                case "CHECKSOCKETABLEITEM":
+                    return CheckEtSocket(player, p);
 
                 case "CHECKHP":
                 case "CHECKMP":

@@ -65,6 +65,8 @@ namespace Server.MirObjects
             ["CHANGEITEMUPGRADECOUNT"] = (4, 4),
             ["ETGETSTONECOUNT"] = (3, 3),
             ["DRILLHOLE"] = (11, 11),
+            ["ETSOCKETMOVE"] = (5, 5),
+            ["SOCKETABLEITEM"] = (11, 11),
             ["CLEARSTONEUPGRADE"] = (2, 2),
             ["ETNOTDROPITEMCOUNT"] = (2, 2),
             ["NOTDROPITEMCOUNT"] = (3, 3),
@@ -471,6 +473,12 @@ namespace Server.MirObjects
                 case "DRILLHOLE":
                 case "CLEARSTONEUPGRADE":
                     RunEtSockets(player, cmd, p);
+                    return;
+                case "ETSOCKETMOVE":
+                    MoveEtSocket(player, p);
+                    return;
+                case "SOCKETABLEITEM":
+                    ScriptPoint.RejectCost("SOCKETABLEITEM 缺少已核实的宝石收发，请用导入工具核对后生成实物转移");
                     return;
                 case "ETNOTDROPITEMCOUNT":
                     if (TryEtDropCount(player, p[1], out int remaining))
