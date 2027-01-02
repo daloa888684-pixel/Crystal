@@ -378,7 +378,13 @@ public sealed class DataConverter
             foreach (var (number, raw) in lines)
             {
                 string line = TextFile.StripComment(raw);
-                if (TextFile.Skip(line)) { if (raw.Trim().Length > 0) output.Append(';').Append(raw.Trim().TrimStart(';', '/')).Append("\r\n"); continue; }
+                // 老爆率表用单引号加横线分隔批次，有时尾部带编号或编号范围。
+                if (TextFile.Skip(line) || Regex.IsMatch(line, @"^'-{3,}(?:[0-9]+(?:-[0-9]+)?)?$"))
+                {
+                    if (raw.Trim().Length > 0)
+                        output.Append(';').Append(raw.Trim().TrimStart(';', '/')).Append("\r\n");
+                    continue;
+                }
                 if (line is "(" or "{" or "[") { output.Append("{\r\n"); waiting = false; groups++; continue; }
                 if (line is ")" or "}" or "]")
                 {
