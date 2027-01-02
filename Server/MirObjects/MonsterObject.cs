@@ -1256,15 +1256,7 @@ namespace Server.MirObjects
                             item.GMMade = true;
                         }
 
-                        if (!corpseTenths.HasValue && EXPOwner != null && EXPOwner.Race == ObjectType.Player)
-                        {
-                            PlayerObject ob = (PlayerObject)EXPOwner;
-
-                            if (ob.CheckGroupQuestItem(item))
-                            {
-                                continue;
-                            }
-                        }
+                        if (EXPOwner is PlayerObject owner && owner.CheckGroupQuestItem(item)) continue;
 
                         if (drop.QuestRequired) continue;
                         EquipmentElementRules.Current.Apply(item, EquipmentElementRules.Source.Monster);

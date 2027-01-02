@@ -18,7 +18,7 @@ internal static partial class Scenarios
         await using (var lab = new Lab(root, path)) await lab.Start(Lab.FirstPort, token, "storage-BossPlay");
         string[] rows = File.ReadAllLines(Path.Combine(path, "核对.txt"));
         string[] bad = rows.Where(row => !row.StartsWith("通过 ")).ToArray();
-        Check.That(rows.Length == 14 && bad.Length == 0, bad.Length == 0 ? "缺少首领记录" : string.Join(" / ", bad));
+        Check.That(rows.Length == 15 && bad.Length == 0, bad.Length == 0 ? "缺少首领记录" : string.Join(" / ", bad));
         return $"首领玩法 {rows.Length} 项通过";
     }
 
@@ -367,6 +367,42 @@ internal static partial class Scenarios
                 Check.That(Loot().Length == original, "副本误开");
             }
             finally { map.DungeonInstance = false; }
+        });
+        Run("追加掉落走任务包，已齐或无空间落地", () =>
+        {
+            var corpseQuest = Add(9707, "QaQuestBoss", 100);
+            var questItem = new ItemInfo { Index = 9511, Name = "QaQuestToken", Type = ItemType.Nothing, StackSize = 1 };
+            var filler = new ItemInfo { Index = 9512, Name = "QaQuestFiller", Type = ItemType.Quest, StackSize = 1 };
+            world.ItemInfoList.AddRange([questItem, filler]);
+            corpseQuest.Drops.Add(new DropInfo { Chance = 1, Item = questItem });
+            SetRules("[9707]\n鞭尸次数=3\n鞭尸折扣=10");
+            QuestProgressInfo Goal(int index, ushort number)
+            {
+                var task = new QuestInfo { Index = index, Name = "收集样例" };
+                task.ItemTasks.Add(new QuestItemTask { Item = questItem, Count = number, Message = "" });
+                world.QuestInfoList.Add(task);
+                var progress = new QuestProgressInfo(index) { Owner = owner };
+                owner.CurrentQuests.Add(progress);
+                return progress;
+            }
+
+            int InQuestBag() => owner.Info.QuestInventory.Count(item => item?.Info == questItem);
+            int OnGround() => Loot().Count(item => item.Item?.Info == questItem);
+            var initial = Goal(9701, 2);
+            Kill(corpseQuest, 35);
+            Check.That(InQuestBag() == 1 && OnGround() == 0, "首次掉落未进入任务包");
+            Hit(owner);
+            Check.That(InQuestBag() == 2 && OnGround() == 0 && initial.Completed, "追加掉落未更新任务包与进度");
+            Hit(owner);
+            Check.That(InQuestBag() == 2 && OnGround() == 1, "任务已齐仍进任务包");
+
+            var more = Goal(9702, 3);
+            for (int i = 0; i < owner.Info.QuestInventory.Length; i++)
+                owner.Info.QuestInventory[i] ??= world.CreateFreshItem(filler);
+            Hit(owner);
+            Check.That(InQuestBag() == 2 && OnGround() == 2 &&
+                !more.Completed && owner.Info.Inventory.All(item => item?.Info != questItem),
+                "任务包满时没有保留普通掉落，或改了背包和进度");
         });
         Run("配置来源、重载与默认", () =>
         {
