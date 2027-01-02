@@ -46,8 +46,11 @@ public sealed partial class Rewriter
     };
 
     /// <summary>GOM 的极品属性号每种装备不一样。武器、衣服、头盔照说明书；项链、手镯、戒指的 0 和 1 要看是哪一种，不猜。</summary>
-    private static string? Extra(string place, int number, string? boxType)
+    private string? Extra(string place, int number, string? boxType)
     {
+        // ET 说明书的项链表：1 是 MAC2。物品框只有明确核对为项链以后才采用。
+        if (_etItemAttributes && number == 1 && (place == "项链" || place == "-1" && boxType == "项链"))
+            return "魔御";
         if (place == "-1" && boxType != null)
         {
             // 首饰这四种判断只能确定共同的 2–4 号属性，不能据此推断身上左右位置。

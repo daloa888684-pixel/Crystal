@@ -35,7 +35,7 @@ public sealed partial class Importer
     {
         progress ??= _ => { };
         options = Checked(options);
-        var scan = Scanner.ForImport(options.Version, progress, options.Pictures, options.Server);
+        var scan = Scanner.ForImport(options.Version, progress, options.Pictures, options.Server, options.EtItemAttributes);
         return RunChecked(options, scan, progress, false);
     }
 
@@ -70,7 +70,7 @@ public sealed partial class Importer
         if (FolderTools.Inside(output, version) || FolderTools.Inside(version, output)) throw new UserException("结果不能放在版本文件夹里面，换一个地方。");
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any() && !Directory.Exists(Path.Combine(output, "对照表")))
             throw new UserException("结果文件夹里已经有别的东西了，换一个空的：" + output);
-        return new() { Version = version, Server = server, Output = output, Trial = o.Trial, KeepWorld = o.KeepWorld, UseShandaNumbers = o.UseShandaNumbers, UseGom = o.UseGom, Pictures = o.Pictures, SelectedStart = o.SelectedStart };
+        return new() { Version = version, Server = server, Output = output, Trial = o.Trial, KeepWorld = o.KeepWorld, UseShandaNumbers = o.UseShandaNumbers, EtItemAttributes = o.EtItemAttributes, UseGom = o.UseGom, Pictures = o.Pictures, SelectedStart = o.SelectedStart };
     }
 
     private ImportResult Work(bool isolated)
