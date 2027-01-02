@@ -47,11 +47,21 @@ internal class SunChaserFixture : FixtureProfile
         ("查重", $"CHECKSKILL {Skill} = 1 1", "", "")));
 }
 
+internal sealed class SkySplitterFixture : SunChaserFixture
+{
+    public override string Name => "warrior-sky-splitter";
+    protected override Spell Skill => Spell.SkySplitter;
+}
+
 internal static partial class Scenarios
 {
     [Scenario(1632, "逐日剑法学升、打怪、耗蓝和重登")]
     public static Task<string> SunChaserSword(string root, string evidence, CancellationToken token) =>
         WarriorLineSkill(root, evidence, token, "warrior-sun-chaser", Spell.SunChaserSword, 7, true);
+
+    [Scenario(1633, "开天斩学升、单目标、耗蓝与重登")]
+    public static Task<string> SkySplitter(string root, string evidence, CancellationToken token) =>
+        WarriorLineSkill(root, evidence, token, "warrior-sky-splitter", Spell.SkySplitter, 8, false);
 
     private static async Task<string> WarriorLineSkill(string root, string evidence, CancellationToken token,
         string fixture, Spell skill, int cost, bool follow)

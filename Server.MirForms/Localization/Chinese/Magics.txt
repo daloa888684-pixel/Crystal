@@ -85,6 +85,7 @@ Repulsion	抗拒火环
 Revelation	心灵启示
 ShoulderDash	野蛮冲撞
 SlashingBurst	日闪
+SkySplitter	开天斩
 Slaying	攻杀剑术
 SoulFireBall	灵魂火符
 SoulShield	幽灵盾

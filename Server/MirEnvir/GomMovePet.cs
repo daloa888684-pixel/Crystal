@@ -576,7 +576,7 @@ namespace Server.MirEnvir
         public static MirClass? SpellClass(Spell spell)
         {
             int n = (int)spell;
-            if (spell == Spell.SunChaserSword || n >= 1 && n <= 30) return MirClass.Warrior;
+            if (spell is Spell.SunChaserSword or Spell.SkySplitter || n >= 1 && n <= 30) return MirClass.Warrior;
             if (n >= 31 && n <= 60) return MirClass.Wizard;
             if (n >= 61 && n <= 90) return MirClass.Taoist;
             if (n >= 91 && n <= 120) return MirClass.Assassin;

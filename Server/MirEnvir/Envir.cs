@@ -1934,6 +1934,14 @@ namespace Server.MirEnvir
                     BaseCost = 7, DelayBase = 1800, MultiplierBase = 1.2F, Range = 5
                 });
 
+            if (!MagicExists(Spell.SkySplitter))
+                MagicInfoList.Add(new MagicInfo
+                {
+                    Name = nameof(Spell.SkySplitter), Spell = Spell.SkySplitter, Icon = ClientMagic.NoIcon,
+                    Level1 = 34, Level2 = 36, Level3 = 40, Need1 = 50, Need2 = 100, Need3 = 200,
+                    BaseCost = 8, DelayBase = 2500, MultiplierBase = 1.45F, Range = 3
+                });
+
             //Custom
             if (!MagicExists(Spell.Portal))
                 MagicInfoList.Add(new MagicInfo

@@ -12529,7 +12529,7 @@ namespace Client.MirScenes
 
             MirDirection dir = (target == null || target == User) ? actor.NextMagicDirection : Functions.DirectionFromPoint(actor.CurrentLocation, target.CurrentLocation);
 
-            Point location = magic.Spell == Spell.SunChaserSword ? actor.CurrentLocation :
+            Point location = magic.Spell is Spell.SunChaserSword or Spell.SkySplitter ? actor.CurrentLocation :
                 target != null ? target.CurrentLocation : actor.NextMagicLocation;
 
             uint targetID = target != null ? target.ObjectID : 0;
