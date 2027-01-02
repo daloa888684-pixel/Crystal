@@ -33,8 +33,8 @@ internal static partial class SafetyTests
                 "SKILLLEVEL 雷电术 + 1 7", "SKILLLEVEL 雷电术 * 1 1", "SKILLLEVEL 雷电术 = 11 1", "SKILLLEVEL 雷电术 + 1 1 0",
                 "CHECKSKILL 烈火剑法 = 0 1 T2", "CHECKSKILL 烈火剑法 = 2 2", "CHECKSKILL 烈火剑法 > 11 1", "ADDSKILL 快速移动 1",
                 "CHECKSKILL U32", "CHECKMAGIC <$STR(S2)>", "CHECKSKILL \"\"",
-                "CHECKSKILL 217", "CHECKMAGIC 217", "CHECKSKILL 逐日剑法 = 1 2", "CHECKSKILL 逐日剑法 = 1 0 S1",
-                "ADDSKILL 逐日剑法 1", "DELSKILL 逐日剑法", "SKILLLEVEL 逐日剑法 + 1 1" })
+                "CHECKSKILL 217", "CHECKMAGIC 217", "CHECKSKILL 没收录的剑法 = 1 2", "CHECKSKILL 没收录的剑法 = 1 0 S1",
+                "ADDSKILL 没收录的剑法 1", "DELSKILL 没收录的剑法", "SKILLLEVEL 没收录的剑法 + 1 1" })
                 Test("保留待查 " + bad, writer.Line(bad, bad.StartsWith("CHECK"), false).Outcome == Outcome.No);
             writer.Skills.Register("同名剑法", Spell.Thrusting);
             writer.Skills.Register("同名剑法", Spell.FlamingSword);
@@ -45,7 +45,7 @@ internal static partial class SafetyTests
         var lookup = Small(work, new(), """
             [@main]
             #IF
-            CHECKMAGIC 逐日剑法
+            CHECKMAGIC 没收录的剑法
             #ACT
             GIVE 样例药 1
             #ELSEACT
@@ -55,20 +55,20 @@ internal static partial class SafetyTests
             #ACT
             SENDMSG 6 QA-WELCOME
             #IF
-            CHECKSKILL 逐日剑法
+            CHECKSKILL 没收录的剑法
             #ACT
             SENDMSG 6 QA-HAS
             #IF
-            NOT CHECKSKILL 逐日剑法
+            NOT CHECKSKILL 没收录的剑法
             #ACT
             SENDMSG 6 QA-MISSING
             """);
         string login = Live(Page(lookup.Output["Envir/NPCs/00Default.txt"], "[@_Login]"));
         string npc = Live(Page(lookup.Output["Envir/NPCs/店-3.txt"], "[@main]"));
-        Test("入服保留欢迎和正向查招", login.Contains("QA-WELCOME") && login.Contains("|#IF|CHECKSKILL 逐日剑法|#ACT|") &&
+        Test("入服保留欢迎和正向查招", login.Contains("QA-WELCOME") && login.Contains("|#IF|CHECKSKILL 没收录的剑法|#ACT|") &&
             login.Contains("QA-HAS"), login);
-        Test("未学判断保留取反", login.Contains("|#IF|NOT CHECKSKILL 逐日剑法|#ACT|") && login.Contains("QA-MISSING"), login);
-        Test("商店保留查招的两个分支", npc.Contains("CHECKSKILL 逐日剑法|#ACT|GIVE 样例药 1|#ELSEACT|") &&
+        Test("未学判断保留取反", login.Contains("|#IF|NOT CHECKSKILL 没收录的剑法|#ACT|") && login.Contains("QA-MISSING"), login);
+        Test("商店保留查招的两个分支", npc.Contains("CHECKSKILL 没收录的剑法|#ACT|GIVE 样例药 1|#ELSEACT|") &&
             npc.Contains("QA-NOT-LEARNED") && lookup.Stopped.Count == 0 && lookup.LoadProblems.Count == 0, npc);
         Test("未收录的技能判断逐行提示", lookup.Findings.Count(f => f.Name is "CHECKSKILL" or "CHECKMAGIC" &&
             f.Confirm && f.Line > 0 && f.Outcome != Outcome.No && f.Note.Contains("未学")) == 3);
@@ -185,17 +185,17 @@ internal static partial class SafetyTests
             13,217,1,33
             """, Samples.Gbk);
         File.WriteAllText(Path.Combine(root, "Mir200", "Envir", "Market_Def", "店-3.txt"),
-            "[@main]\n#ACT\nADDSKILL 样例法术 1\nADDSKILL 样例剑技 1\nADDSKILL 样例法术 1\n#IF\nCHECKSKILL 逐日剑法\n#ACT\nSENDMSG 6 QA-HAS\n", Samples.Gbk);
+            "[@main]\n#ACT\nADDSKILL 样例法术 1\nADDSKILL 样例剑技 1\nADDSKILL 样例法术 1\n#IF\nCHECKSKILL 没收录的剑法\n#ACT\nSENDMSG 6 QA-HAS\n", Samples.Gbk);
         string output = Path.Combine(work, "技能结果");
         var imported = Importer.Run(new() { Version = root, Server = ImportSamples.Server(Path.Combine(work, "技能底板")),
             Output = output, UseGom = ["技能"] });
         Test("只应用唯一对上的四条", imported.Magics.Select(m => m.Spell).SequenceEqual(
             new[] { Spell.CrossHalfMoon, Spell.FlameDisruptor, Spell.MassHiding, Spell.UltimateEnhancer }));
         string html = File.ReadAllText(ImportReport.Write(imported));
-        Test("技能表外的查询也列进搬入报告", imported.Remarks.Any(r => !r.Skipped && r.Name.Contains("逐日剑法") &&
+        Test("技能表外的查询也列进搬入报告", imported.Remarks.Any(r => !r.Skipped && r.Name.Contains("没收录的剑法") &&
             r.Text.Contains("店-3.txt") && r.Text.Contains("第 7 行") && r.Text.Contains("未学")) &&
             File.ReadLines(Path.Combine(output, "明细", "没搬进来的和要看一眼的.csv"))
-                .Any(row => row.Contains("CHECKSKILL 逐日剑法") && row.Contains("未学")));
+                .Any(row => row.Contains("CHECKSKILL 没收录的剑法") && row.Contains("未学")));
         string file = Path.Combine(output, "明细", "待核对技能.csv");
         string[] rows = File.Exists(file) ? File.ReadAllLines(file).Skip(1).ToArray() : [];
         Test("按脚本引用排序，重名归一，职业未知不猜", rows.Length == 8 && rows[0].Contains("样例法术") &&
