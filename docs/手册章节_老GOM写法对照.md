@@ -297,6 +297,7 @@ GETITEMADDVALUE -1 2 <$STR(M10)>
 | 小退 | `LOGOUT` | 能用 | 同左 |  |
 | 改管理权限 | `CHANGEPERMISSION 10` | 没有 | — | 不做，太危险。照抄这一步不会做，日志会报错。 |
 | 清仓库密码 | `CLEARPASSWORD` | 能用 | 同左 |  |
+| 领用记录逐行写入 | `MOV S$记录<$STR(N$序号)> <$STR(S$内容)>` | `ETSETINDEXEDTEXT S$记录 N$序号 S$内容` | 按同一角色的非负整数序号写入 | 如序号为 2，就把原文字写入 S$记录2。空文字会清空该格，变量名带序号最多 64 字。 |
 | 杀怪经验倍数 | `KILLMONEXPRATE 200 3600` | 能用 | 同左 | 一样，200 是两倍。攻击 POWERRATE、爆率 KILLMONBURSTRATE 也一样。 |
 | 改速度 | `CHANGESPEED 0 3` | 要改写 | `CHANGESPEED 1 3` | 第一个数写 1 到 3，1 跑步、2 攻击、3 施法。写 0 没反应。 |
 | 强制攻击模式 | `SETHUMATTACKMODE 1` | 认得，意思不一样 | `SETHUMATTACKMODE 全体` | 照抄不报错，但数字和 GOM 不一样，1 在这里是组队。写中文。 |

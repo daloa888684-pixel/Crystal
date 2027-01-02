@@ -178,6 +178,17 @@ public sealed partial class Rewriter
             return new(["MOV U9999 <$REBIRTH>", $"INC U9999 {p[0]}", $"RENEWLEVEL <$STR(U9999)> {(p.Length > 1 ? p[1] : "0")} 0"],
                 "GOM 是再转几次，引擎是直接变成第几转，先加好再设（用了变量 U9999）。引擎默认最多 10 转，转生前按 G9990 核对上限；要更多就改 Configs\\RebirthTitle.ini 的 MaxRebirth，再把 00Default.txt 里 [@Startup] 的 G9990 改成一样" + (points ? "。GOM 送的属性点引擎没有，要另外补" : ""), points);
         };
+        rules["MOV"] = (p, _) =>
+        {
+            if (!_etItemAttributes || _robot || p is not [var destination, var value]) return null;
+            var target = Regex.Match(destination, @"^(S\$[\p{L}\p{N}_]{1,64})<\$STR\((N\$[\p{L}\p{N}_]{1,64})\)>$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            var source = Regex.Match(value, @"^<\$STR\((S\$[\p{L}\p{N}_]{1,64})\)>$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return target.Success && source.Success ? new([
+                $"ETSETINDEXEDTEXT {target.Groups[1].Value} {target.Groups[2].Value} {source.Groups[1].Value}"
+            ], "按数字后缀写入同一角色的命名文字变量") : null;
+        };
         foreach (string name in PlacedActs) rules[name] = Placed(0, false, name switch { "SETITEMSTATE" => StateItem, "CHANGECUSTOMITEMVALUE" or "CHANGECUSTOMITEMABIL" => CustomLine, _ => null });
         var custom = rules["CHANGECUSTOMITEMABIL"];
         rules["CHANGECUSTOMITEMABIL"] = (p, line) => p is [_, _, "2", ..] ? new([$"; {line}（引擎按行号排，不能另外指定位置）"], "自定义属性的显示位置改不了，引擎按行号排", true) : custom(p, line);
