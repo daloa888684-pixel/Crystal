@@ -26,7 +26,7 @@ public sealed partial class Importer
             }
             else if (rule == "禁技能")
             {
-                var spell = _names.Skill(name, out string issue);
+                var spell = _names.SkillReference(name, out string issue, _options.EtItemAttributes);
                 if (spell == Spell.None) { Skip(issue); continue; }
                 row += "\t" + spell;
             }
