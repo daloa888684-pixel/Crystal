@@ -15,6 +15,12 @@ internal static class EquipmentSyntaxTests
         using var engine = new Engine();
         var legacy = new Rewriter(engine, []);
         var et = new Rewriter(engine, [], etItemAttributes: true);
+        Check(et, "CHECKLUCKPOINT > 9", "CHECKLUCKYPOINT > 9", true);
+        Check(et, "CHECKLUCKPOINT = 9", "CHECKLUCKYPOINT = 9", true);
+        Check(et, "CHECKLUCKPOINT < 9", "CHECKLUCKYPOINT < 9", true);
+        Check(et, "CHECKLUCKPOINT 9", null, true);
+        Check(et, "CHECKLUCKPOINT > 1001", null, true);
+        Check(legacy, "CHECKLUCKPOINT > 9", null, true);
         Check(et, "CHECKITEMADDVALUE 3 1 > 4", "CHECKITEMADDVALUE 项链 魔御 > 4", true);
         Check(et, "CHANGEITEMADDVALUE 3 1 + 2", "CHANGEITEMADDVALUE 项链 魔御 + 2", false);
         Check(et, "CHECKITEMADDVALUE -1 1 = 2", "CHECKITEMADDVALUE -1 魔御 = 2", true, "项链");
