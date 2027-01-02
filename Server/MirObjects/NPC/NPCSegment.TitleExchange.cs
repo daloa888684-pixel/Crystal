@@ -5,7 +5,7 @@ namespace Server.MirObjects;
 public partial class NPCSegment
 {
     private static bool GivesTitle(NPCActions act) =>
-        act is { Type: ActionType.GiveExtraLook, Params: ["0", _] };
+        act is { Type: ActionType.GiveExtraLook, Params: ["0", _] or ["0", _, _] };
 
     private static bool TakesTitle(NPCActions act) =>
         act is { Type: ActionType.TakeExtraLook, Params: ["0", _] } ||
@@ -125,10 +125,12 @@ public partial class NPCSegment
                 continue;
             }
             if (!RebirthTitleConfig.TitleEnabled) return Refuse(act, "没有开启称号");
+            if (GivesTitle(act) && p.Count == 3 && p[2] != "1") return Refuse(act, "称号佩戴参数不正确");
             string text = values.Read(p[1]);
             if (text == null)
             {
                 if (scroll) return Refuse(act, "称号卷需要明确的称号名称或编号");
+                if (GivesTitle(act) && p.Count == 3) return Refuse(act, "佩戴新称号前必须确认称号名称或编号");
                 Dynamic(act, "称号名称或编号");
                 continue;
             }

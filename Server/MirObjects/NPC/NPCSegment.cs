@@ -608,9 +608,16 @@ namespace Server.MirObjects
                 case "NOTIFYONLINE":
                     acts.Add(new NPCActions(ActionType.NotifyOnline, parts[1..]));
                     break;
-                case "CONFERTITLE": //996 写法：给称号（名称或编号）
-                    if (parts.Length < 2) return;
-                    acts.Add(new NPCActions(ActionType.GiveExtraLook, "0", parts[1]));
+                case "CONFERTITLE":
+                    if (parts.Length == 2)
+                        acts.Add(new NPCActions(ActionType.GiveExtraLook, "0", parts[1]));
+                    else if (parts.Length == 3 && parts[2] == "1")
+                        acts.Add(new NPCActions(ActionType.GiveExtraLook, "0", parts[1], "1"));
+                    else
+                    {
+                        ScriptPoint.Reject("CONFERTITLE 要写称号名称或编号，后面可写 1 立即佩戴");
+                        acts.Add(new NPCActions(ActionType.GiveExtraLook, "0", string.Empty, "invalid"));
+                    }
                     break;
                 case "DELTITLE": //996 写法：删称号
                     if (parts.Length < 2) return;
@@ -3748,8 +3755,17 @@ namespace Server.MirObjects
                             short lookIndex = PlayerObject.ResolveLook(lookKind, param[1]);
                             if (act.Type == ActionType.GiveExtraLook)
                             {
-                                if (!player.GiveLook(lookKind, lookIndex))
-                                    MessageQueue.Enqueue(string.Format("NPC 脚本给的称号/时装/翅膀编号不存在：类型 {0} 编号 {1}，页面 {2}", lookKind, lookIndex, Key));
+                                bool wearTitle = lookKind == 0 && param.Count == 3;
+                                if (wearTitle && (param[2] != "1" || !RebirthTitleConfig.TitleEnabled || lookIndex <= 0))
+                                {
+                                    ScriptPoint.RejectCost("CONFERTITLE 称号未启用或名称无效");
+                                    costFailed = true;
+                                    return;
+                                }
+                                if (!player.GiveLook(lookKind, lookIndex, autoWear: !wearTitle))
+                                    ScriptPoint.Reject("脚本给的称号、时装或翅膀编号不存在");
+                                else if (wearTitle)
+                                    player.WearLook(lookKind, lookIndex);
                             }
                             else if (act.Type == ActionType.TakeExtraLook) player.TakeLook(lookKind, lookIndex);
                             else if (lookIndex > 0 || param[1].Trim() == "0")

@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 using System.Text;
 using Server.MirDatabase;
 using Server.MirEnvir;
@@ -89,18 +89,12 @@ namespace Server.MirObjects
                 if (!RebirthTitleConfig.KindEnabled(kind)) continue;
                 Dictionary<short, ExtraLookInfo> list = RebirthTitleConfig.GetList(kind);
 
-                if (RebirthTitleConfig.KindOnlyActiveStats(kind))
-                {
-                    short active = x.GetActive(kind);
-                    if (active > 0 && x.Owned(kind).Contains(active) && list.TryGetValue(active, out ExtraLookInfo info))
+                bool onlyActive = RebirthTitleConfig.KindOnlyActiveStats(kind);
+                short active = x.GetActive(kind);
+                foreach (short index in x.Owned(kind))
+                    if (list.TryGetValue(index, out ExtraLookInfo info) &&
+                        (!onlyActive || index == active || kind == 0 && info.TitleStatsWhileOwned))
                         total.Add(info.Stats);
-                }
-                else
-                {
-                    foreach (short index in x.Owned(kind))
-                        if (list.TryGetValue(index, out ExtraLookInfo info))
-                            total.Add(info.Stats);
-                }
             }
 
             return total;

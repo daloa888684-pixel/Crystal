@@ -184,6 +184,7 @@ public sealed partial class ScriptConverter
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
         _rewriter.Skills.ReadServer(server);
+        ReadConfiguredTitles(server);
         PrepareButtons(server);
         PrepareOnlineNames();
         NameCalls();
@@ -658,7 +659,9 @@ public sealed partial class ScriptConverter
                 trouble = $"物品表里没有“{item.Groups[3].Value}”，无法发放";
             if (!check && rewrite.Name is ("CONFERTITLE" or "GIVETITLE" or "DELTITLE" or "TAKETITLE" or "WEARTITLE") &&
                 !Regex.IsMatch(line, @"^\S+\s+\S+$"))
-                trouble = "称号动作只认一个名称或编号，请先核对参数含义";
+                trouble = rewrite.Name == "CONFERTITLE" && TryWornTitle(line, out string title)
+                    ? _configuredTitles.Contains(title) ? trouble : "立即佩戴的称号未在底板称号表唯一确认"
+                    : "称号动作只认符合写法的名称或编号，请先核对参数含义";
             if (!check && !robot && rewrite.Name is ("SETICON" or "SETRANKLEVELNAME") &&
                 (rewrite.Outcome == Outcome.No || trouble.Length > 0))
             {
