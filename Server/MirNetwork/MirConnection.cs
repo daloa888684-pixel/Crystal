@@ -1823,7 +1823,7 @@ namespace Server.MirNetwork
         {
             if (Stage != GameStage.Game) return;
 
-            if (p.Key.Length > 30) //No NPC Key should be that long.
+            if (p.Key.Length > 30 && !NPCScript.TryEtInputPage(p.Key, out _, out _, out _))
             {
                 SendDisconnect(2);
                 return;

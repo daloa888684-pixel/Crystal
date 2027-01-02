@@ -8,6 +8,8 @@ public partial class NPCScript
     {
         const string text = "@@InputString", number = "@@InputInteger"; // 数字框的内容放进 N 变量（claude/gom-cmd5-small）
         page = variable = prompt = null;
+        // 128 字标题，加两位编号、括号、页面方括号和较长的 InputInteger 前缀。
+        if (label.Length > 148) return false;
         if (label.StartsWith('[') && label.EndsWith(']')) label = label[1..^1];
         bool digits = label.StartsWith(number, StringComparison.OrdinalIgnoreCase);
         if (!digits && !label.StartsWith(text, StringComparison.OrdinalIgnoreCase)) return false;
