@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Server.MirEnvir;
@@ -41,6 +42,12 @@ namespace Server.MirObjects
                 : null;
             if (Info.Type == ConquestType.Request && GuildInfo.AttackerID == -1) return scripted;
 
+            DateTime? scheduled = NextStandardWar(now);
+            return scripted is { } request && (scheduled == null || request < scheduled) ? request : scheduled;
+        }
+
+        private DateTime? NextStandardWar(DateTime now)
+        {
             DateTime available = _quietUntil > now ? _quietUntil : now;
             DateTime? scheduled = ScheduledWar(available)?.Start;
             for (int days = 0; scheduled == null && days <= 7; days++)
@@ -48,7 +55,57 @@ namespace Server.MirObjects
                 DateTime next = available.Date.AddDays(days).AddHours(Info.StartHour);
                 if (next >= available && CheckDay(next.DayOfWeek)) scheduled = next;
             }
-            return scripted is { } request && (scheduled == null || request < scheduled) ? request : scheduled;
+            return scheduled;
+        }
+
+        internal string ScriptWarApplicantList(DateTime now)
+        {
+            const string empty = "当前没有待开战的行会";
+            if (WarIsOn || Info.WarLength < 1 || CrossSiegeWar.Manages(this)) return empty;
+
+            var applications = new Dictionary<int, DateTime?>();
+            if (_scriptWar.StartsAt != default)
+            {
+                foreach (int id in _scriptWar.Applicants)
+                    applications.Add(id, _scriptWar.StartsAt);
+            }
+
+            int standard = GuildInfo.AttackerID;
+            if (standard > 0)
+            {
+                DateTime? scheduled = NextStandardWar(now);
+                if (!applications.TryGetValue(standard, out var existing) || scheduled is { } date && date < existing)
+                    applications[standard] = scheduled;
+            }
+
+            var groups = applications
+                .Where(row => row.Key != GuildInfo.Owner)
+                .Select(row => (Guild: Envir.GetGuild(row.Key), Date: row.Value?.Date))
+                .Where(row => row.Guild != null)
+                .GroupBy(row => row.Date, row => row.Guild.Name)
+                .OrderBy(group => group.Key ?? DateTime.MaxValue);
+
+            var output = new List<string>();
+            foreach (var group in groups)
+            {
+                output.Add(group.Key?.ToString("yyyy年M月d日", CultureInfo.InvariantCulture) ?? "日期待安排");
+                output.AddRange(group.OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .Select(name => "“" + PlainGuildName(name) + "”"));
+            }
+            return output.Count == 0 ? empty : string.Join("\\", output);
+        }
+
+        private static string PlainGuildName(string name)
+        {
+            var text = new StringBuilder(name.Length);
+            foreach (char character in name)
+                text.Append(character switch
+                {
+                    '<' => '＜', '>' => '＞', '\\' => '＼',
+                    '\r' or '\n' or '\t' => ' ',
+                    _ => character,
+                });
+            return text.ToString();
         }
 
         private void LoadScriptWar()

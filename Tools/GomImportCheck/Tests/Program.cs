@@ -133,6 +133,15 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--攻城申请自检"])
+    {
+        using var engine = new Engine();
+        Check("名单变量可显示", engine.SupportsToken("<$LISTOFWAR>"));
+        Check("名单变量兼容原大小写", engine.SupportsToken("<$ListOfWar>"));
+        Check("相邻未知变量仍保留诊断", !engine.SupportsToken("<$LISTOFWARS>"));
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--ET项链魔御自检"]) { EquipmentSyntaxTests.EtAccessory(Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--ET镶嵌收发自检"]) { EtSocketPairsTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
