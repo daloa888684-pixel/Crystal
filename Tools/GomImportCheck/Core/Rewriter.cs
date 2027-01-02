@@ -330,12 +330,29 @@ public sealed partial class Rewriter
         return new([command + " " + string.Join(" ", p)], rank ? "按技能编号读写重数，普通等级单独保留" : "按技能编号核对普通等级");
     }
 
+    private static readonly Regex NamedListOutput = new(@"^<\$(GLOBAL|HUMAN)\(([\p{L}\p{N}_]+)\)>$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static Plan? ListStringOutputs(string[] parts)
+    {
+        if (parts.Length is not (3 or 4)) return null;
+
+        var targets = parts[2..].Select(part => NamedListOutput.Match(part)).ToArray();
+        if (targets.Any(target => !target.Success)) return null;
+
+        string outputs = string.Join(" ", targets.Select(target =>
+            $"{target.Groups[1].Value.ToUpperInvariant()} {target.Groups[2].Value}"));
+        return new([$"GETLISTSTRING {parts[0]} {parts[1]} {outputs}"],
+            "把结果写回指定的命名变量，读取路径和从零开始的行号照旧");
+    }
+
     private Dictionary<string, Func<string[], string, Plan?>> BuildActs()
     {
         var rules = new Dictionary<string, Func<string[], string, Plan?>>(StringComparer.OrdinalIgnoreCase);
         void Rename(string from, string to, string note, bool confirm = false) =>
             rules[from] = (p, line) => new([to + line[from.Length..]], note, confirm);
 
+        rules["GETLISTSTRING"] = (p, _) => ListStringOutputs(p);
         rules["SETICON"] = (p, _) =>
         {
             if (!HeadIconCommand.TryRead(p, index => _pictures?.LibraryRow(index) ?? "", false, out var icon, out string why))
