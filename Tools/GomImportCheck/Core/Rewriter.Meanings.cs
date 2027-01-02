@@ -148,8 +148,17 @@ public sealed partial class Rewriter
         return Placed(1, false)(p, line);
     }
 
-    private static string? StateItem(string[] p) => p.Length > 1 && Number(p[1], out int item) && item is not (0 or 1 or 2)
-        ? $"第 {item} 项（禁止修、卖、爆这些）引擎没有，照抄不报错，也不起作用" : null;
+    private string? StateItem(string[] p, bool check)
+    {
+        if (p.Length < 2 || !Number(p[1], out int item) || item is 0 or 1 or 2) return null;
+        if (_etItemAttributes && check && item == 5 && p.Length == 2 &&
+            Number(p[0], out int position) && (uint)position < (uint)Places.Length)
+        {
+            p[1] = "KEEPONDEATH";
+            return null;
+        }
+        return $"第 {item} 项的这种写法不能确认，照抄没有效果";
+    }
 
     /// <summary>自定义属性 GOM 有 20 行，引擎只有 10 行。</summary>
     private static string? CustomLine(string[] p) => p.Length > 1 && !(Number(p[1], out int row) && row is >= 0 and < CustomItemTooltip.MaxLines)
@@ -178,7 +187,7 @@ public sealed partial class Rewriter
             return new(["MOV U9999 <$REBIRTH>", $"INC U9999 {p[0]}", $"RENEWLEVEL <$STR(U9999)> {(p.Length > 1 ? p[1] : "0")} 0"],
                 "GOM 是再转几次，引擎是直接变成第几转，先加好再设（用了变量 U9999）。引擎默认最多 10 转，转生前按 G9990 核对上限；要更多就改 Configs\\RebirthTitle.ini 的 MaxRebirth，再把 00Default.txt 里 [@Startup] 的 G9990 改成一样" + (points ? "。GOM 送的属性点引擎没有，要另外补" : ""), points);
         };
-        foreach (string name in PlacedActs) rules[name] = Placed(0, false, name switch { "SETITEMSTATE" => StateItem, "CHANGECUSTOMITEMVALUE" or "CHANGECUSTOMITEMABIL" => CustomLine, _ => null });
+        foreach (string name in PlacedActs) rules[name] = Placed(0, false, name switch { "SETITEMSTATE" => p => StateItem(p, false), "CHANGECUSTOMITEMVALUE" or "CHANGECUSTOMITEMABIL" => CustomLine, _ => null });
         var custom = rules["CHANGECUSTOMITEMABIL"];
         rules["CHANGECUSTOMITEMABIL"] = (p, line) => p is [_, _, "2", ..] ? new([$"; {line}（引擎按行号排，不能另外指定位置）"], "自定义属性的显示位置改不了，引擎按行号排", true) : custom(p, line);
         rules["TAKEONITEM"] = Wear;
@@ -214,7 +223,7 @@ public sealed partial class Rewriter
 
     private void CheckMeanings(Dictionary<string, Func<string[], string, Plan?>> rules)
     {
-        foreach (string name in PlacedChecks) rules[name] = Placed(0, true, name == "CHECKITEMSTATE" ? StateItem : null);
+        foreach (string name in PlacedChecks) rules[name] = Placed(0, true, name == "CHECKITEMSTATE" ? p => StateItem(p, true) : null);
         rules["CHECKSTATEVALUE"] = Named(Poison, "中毒的种类", true);
         rules["CHECKATTACKMODE"] = Named(Attack, "攻击模式", true);
         rules["CHECKPOSEGENDER"] = Named(text => text.ToUpperInvariant() switch { "MAN" => "男", "WOMAN" => "女", _ => text }, "性别", true);

@@ -72,6 +72,8 @@ namespace Server.MirObjects
                 case "CHECKITEMBIND":
                     return (ItemInstanceStore.IsBound(details) || item.SoulBoundId != -1) == (argument != "0");
                 case "CHECKITEMSTATE":
+                    if (argument.Equals("KEEPONDEATH", StringComparison.OrdinalIgnoreCase))
+                        return ((details.MailRules & EtMailRule.KeepOnDeath) != 0) == expected;
                     Restriction restriction = StateRestriction(argument);
                     return restriction != Restriction.None && ItemInstanceStore.Blocks(item, restriction) == expected;
                 case "CHECKITEMFLAG":
