@@ -87,6 +87,11 @@ public sealed partial class ScriptConverter
                     Reject(source + " 的 [@main] 还依赖其他页面或按钮，不能搬到公共触发页单独执行");
                     continue;
                 }
+                if (_rewriter.UsesEtItemAttributes && lines.Any(TimedEtGroundDrop))
+                {
+                    Reject(source + " 的 [@main] 有带计时或限制立即拾取的 THROWITEM。未核准地面留存和拾取规则，先停用");
+                    continue;
+                }
                 do { call = "@GomMapQuest_" + ++next; } while (!names.Add(call));
                 entries.Add(doc, call);
                 add($"[{call}]", lines, false);
@@ -110,6 +115,15 @@ public sealed partial class ScriptConverter
         }
         // 原触发页可能有 BREAK。先按表中顺序跑各任务，任务里的 BREAK 只结束自己的那一页。
         foreach (var (label, lines) in events) add(label, lines, true);
+
+        static bool TimedEtGroundDrop(string line)
+        {
+            if (TextFile.Skip(line)) return false;
+            var columns = TextFile.Columns(TextFile.StripComment(line));
+            if (columns.Length < 7 || !columns[0].Equals("THROWITEM", StringComparison.OrdinalIgnoreCase)) return false;
+            var count = columns[6].Split('|', 2);
+            return count.Length == 2 && count[1] != "0" || columns.Length > 8 && columns[8] != "1";
+        }
 
         static bool Simple(string name) => Regex.IsMatch(name, @"^[\p{L}\p{Nd}_-]+$");
         static bool MonsterName(string name) => Regex.IsMatch(name, @"^[\p{L}\p{Nd}_【】·-]+$");
