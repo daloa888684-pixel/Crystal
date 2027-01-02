@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace GomImportCheck;
 
@@ -34,8 +35,12 @@ public sealed partial class ScriptConverter
         }
     }
 
-    // 只把独立动作段的一对收/镶或拆/发合并成实物转移。其他收费、变量或跨页操作仍须人工核对。
-    private string? SocketPair(ScriptPage page, int index, string first)
+    private static readonly Regex SocketNotice = new(
+        """^(?:SENDMSG\s+6\s+[^<>"$%\\;]+|LOCALMESSAGE\s+"[^<>"$%\\;]+"\s+SYSTEM)$""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    // 收/镶或拆/发之间只可有不读取状态的个人提示。收费、变量或跨页操作仍须单独核对。
+    private (string Move, int Peer)? SocketPair(ScriptPage page, int index, string first)
     {
         if (_approvedSocketGems.Count == 0 || index + 1 >= page.Lines.Count ||
             First(first).ToUpperInvariant() is not ("TAKE" or "SOCKETABLEITEM")) return null;
@@ -43,11 +48,15 @@ public sealed partial class ScriptConverter
         int act = Array.FindIndex(directions, text => text.Equals("#ACT", StringComparison.OrdinalIgnoreCase));
         if (act != index - 1 || directions.Count(text => text.Equals("#ACT", StringComparison.OrdinalIgnoreCase)) != 1)
             return null;
-        if (directions.Take(act).Any(text => text.StartsWith("#CALL", StringComparison.OrdinalIgnoreCase)) ||
-            directions.Skip(index + 2).Any(text => text.Length > 0 && text is not ("{" or "}") &&
+        int peer = index + 1;
+        while (peer < directions.Length && (TextFile.Skip(directions[peer]) || SocketNotice.IsMatch(directions[peer])))
+            peer++;
+        if (peer >= directions.Length ||
+            directions.Take(act).Any(text => text.StartsWith("#CALL", StringComparison.OrdinalIgnoreCase)) ||
+            directions.Skip(peer + 1).Any(text => text.Length > 0 && text is not ("{" or "}") &&
                 !text.StartsWith("#SAY", StringComparison.OrdinalIgnoreCase))) return null;
         var a = TextFile.Columns(TextFile.StripComment(first));
-        var b = TextFile.Columns(directions[index + 1]);
+        var b = TextFile.Columns(directions[peer]);
         bool insert = a.Length == 3 && a[0].Equals("TAKE", StringComparison.OrdinalIgnoreCase);
         bool remove = a.Length == 11 && a[0].Equals("SOCKETABLEITEM", StringComparison.OrdinalIgnoreCase);
         if (!insert && !remove) return null;
@@ -68,6 +77,6 @@ public sealed partial class ScriptConverter
             remove && (encoded != 0 || !_approvedSocketGems.Values.Contains(name, StringComparer.OrdinalIgnoreCase)))
             return null;
 
-        return $"ETSOCKETMOVE {(insert ? "IN" : "OUT")} {position} {hole} \"{name}\"";
+        return ($"ETSOCKETMOVE {(insert ? "IN" : "OUT")} {position} {hole} \"{name}\"", peer);
     }
 }

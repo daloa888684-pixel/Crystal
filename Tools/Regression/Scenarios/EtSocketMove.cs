@@ -26,6 +26,17 @@ internal sealed class EtSocketMoveFixture : FixtureProfile
         for (int i = 0; i < full.Inventory.Length; i++)
             full.Inventory[i] = world.CreateFreshItem(filler);
 
+        var withoutGem = Role(world, 3, false, 44);
+        var emptySocket = world.CreateFreshItem(weapon);
+        emptySocket.SetSlotSize(1);
+        withoutGem.Equipment[(int)EquipmentSlot.Weapon] = emptySocket;
+
+        var feeShort = Role(world, 4, false, 44, crystal);
+        var anotherSocket = world.CreateFreshItem(weapon);
+        anotherSocket.SetSlotSize(1);
+        feeShort.Equipment[(int)EquipmentSlot.Weapon] = anotherSocket;
+        feeShort.AccountInfo.Gold = 6;
+
         world.SaveAccounts();
     }
 
@@ -70,6 +81,19 @@ internal static partial class Scenarios
                 full.Gold == Fixture.StartingGold, "满包拆除改变了宝石或金币");
         }
 
+        using (var empty = await Join(3, port, false, token))
+        {
+            await OldGomPages.Stops(empty, "放入", token);
+            await OldGomPages.Page(empty, "核对", "N", token);
+            Check.That(empty.Bag.Count == 0 && empty.Gold == Fixture.StartingGold, "空包请求改变了金币或物品");
+        }
+        using (var feeShort = await Join(4, port, false, token))
+        {
+            ulong original = feeShort.InitialInventory[0]!.UniqueID;
+            await OldGomPages.Stops(feeShort, "费用混合", token);
+            await OldGomPages.Page(feeShort, "核对", "N", token);
+            Check.That(feeShort.Gold == 6 && feeShort.Bag.ContainsKey(original), "差 1 金币仍收走了钱或宝石");
+        }
         await lab.Stop();
         await lab.Start(port, token, "resume-node");
         using var again = await Join(1, port, false, token);

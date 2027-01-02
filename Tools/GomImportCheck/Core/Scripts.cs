@@ -448,14 +448,20 @@ public sealed partial class ScriptConverter
                 Directive(line, number, index);
                 continue;
             }
-            if (!robot && section == Section.Act && SocketPair(page, index, line) is { } move)
+            if (!robot && section == Section.Act && SocketPair(page, index, line) is { } pair)
             {
-                var (nextNumber, nextText) = page.Lines[++index];
-                Report("命令", First(line), Outcome.Auto, doc.Name, number, line, move, "已核实同一件宝石，由引擎一次转移实物");
-                Report("命令", First(nextText), Outcome.Auto, doc.Name, nextNumber, nextText, move, "并入同一笔实物转移");
-                output.Add(move);
+                var (nextNumber, nextText) = page.Lines[pair.Peer];
+                Report("命令", First(line), Outcome.Auto, doc.Name, number, line, pair.Move, "已核实同一件宝石，由引擎一次转移实物");
+                Report("命令", First(nextText), Outcome.Auto, doc.Name, nextNumber, nextText, pair.Move, "并入同一笔实物转移");
+                output.Add(pair.Move);
                 done.Add(block);
                 heavy.Add(block);
+                while (++index < pair.Peer)
+                {
+                    var (noticeNumber, notice) = page.Lines[index];
+                    if (TextFile.Skip(TextFile.StripComment(notice))) output.Add(notice);
+                    else Command(Constant(notice), noticeNumber, false);
+                }
                 continue;
             }
             switch (section)
