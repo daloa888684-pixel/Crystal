@@ -1926,6 +1926,14 @@ namespace Server.MirEnvir
                     Range = 0
                 });
 
+            if (!MagicExists(Spell.SunChaserSword))
+                MagicInfoList.Add(new MagicInfo
+                {
+                    Name = nameof(Spell.SunChaserSword), Spell = Spell.SunChaserSword, Icon = ClientMagic.NoIcon,
+                    Level1 = 35, Level2 = 37, Level3 = 40, Need1 = 50, Need2 = 100, Need3 = 200,
+                    BaseCost = 7, DelayBase = 1800, MultiplierBase = 1.2F, Range = 5
+                });
+
             //Custom
             if (!MagicExists(Spell.Portal))
                 MagicInfoList.Add(new MagicInfo

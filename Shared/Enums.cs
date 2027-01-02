@@ -1294,7 +1294,9 @@ public enum Spell : byte
     DarkOmaKingNuke = 215,
     HornedSorcererDustTornado = 216,
     HornedCommanderRockFall = 217,
-    HornedCommanderRockSpike = 218
+    HornedCommanderRockSpike = 218,
+
+    SunChaserSword = 219
 }
 
 public enum SpellEffect : byte

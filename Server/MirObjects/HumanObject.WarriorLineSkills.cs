@@ -17,7 +17,7 @@ public partial class HumanObject
         for (int step = 1; step <= range && struck.Count < options.Targets; step++)
         {
             var point = Functions.PointMove(CurrentLocation, Direction, step);
-            if (!CurrentMap.ValidPoint(point)) break;
+            if (!CurrentMap.ValidPoint(point) || !CurrentMap.CheckDoorOpen(point)) break;
             foreach (MapObject target in CurrentMap.GetCell(point).Objects.ToArray())
             {
                 if (target.Race is not (ObjectType.Monster or ObjectType.Player) || target.Dead ||

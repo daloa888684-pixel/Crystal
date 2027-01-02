@@ -41,6 +41,7 @@ internal sealed class Bot : IDisposable
     public ushort EnteredLevel { get; private set; }
     public long EnteredExperience { get; private set; }
     public int Health { get; private set; }
+    public int Mana { get; private set; }
     public int LowestHealth { get; private set; }
     public UserItem?[] InitialInventory { get; private set; } = [];
     public UserItem?[] InitialEquipment { get; private set; } = [];
@@ -232,6 +233,7 @@ internal sealed class Bot : IDisposable
                 EnteredLevel = user.Level;
                 EnteredExperience = user.Experience;
                 Health = LowestHealth = user.HP;
+                Mana = user.MP;
                 Guild = user.GuildName;
                 InitialInventory = user.Inventory;
                 InitialEquipment = user.Equipment;
@@ -241,6 +243,7 @@ internal sealed class Bot : IDisposable
             case S.UserLocation place: Location = place.Location; break;
             case S.HealthChanged health:
                 Health = health.HP;
+                Mana = health.MP;
                 LowestHealth = Math.Min(LowestHealth, Health);
                 break;
             case S.ObjectWalk actor when actor.ObjectID == ObjectId: Location = actor.Location; break;

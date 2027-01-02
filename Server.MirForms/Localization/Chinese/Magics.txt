@@ -93,6 +93,7 @@ StoneTrap	石牢
 StormEscape	雷遁
 StraightShot	直射箭
 SummonHolyDeva	召唤月灵
+SunChaserSword	逐日剑法
 SummonShinsu	召唤神兽
 SummonSkeleton	召唤骷髅
 SummonSnakes	召唤蛇群

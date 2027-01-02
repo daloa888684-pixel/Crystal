@@ -3769,6 +3769,7 @@ namespace Server.MirObjects
             }
 
             Spell spell = magic.Spell;
+            if (spell == Spell.SunChaserSword && (Race != ObjectType.Player || Class != MirClass.Warrior)) return;
             if ((location.X != 0) && (location.Y != 0) && magic.Info.Range != 0 && Functions.InRange(CurrentLocation, location, magic.Info.Range) == false) return;
             // 在改动作计时、破隐和扣蓝前拦截。脚本可改变目标，执行技能时仍按原逻辑重新查找。
             if (RejectUnavailableTarget(magic, targetID)) return;
@@ -4000,6 +4001,9 @@ namespace Server.MirObjects
                     break;
                 case Spell.Entrapment:
                     Entrapment(target, magic);
+                    break;
+                case Spell.SunChaserSword:
+                    WarriorLineStrike(magic, WarriorLineSkills.Read(nameof(Spell.SunChaserSword), 3, 80));
                     break;
                 case Spell.BladeAvalanche:
                     BladeAvalanche(magic);
