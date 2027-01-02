@@ -48,6 +48,7 @@ CHANGEHUMNAMEFILE ..\QuestDiary\会员名称.txt
 | `[@HumNameFilter]` | 有不让用的字，或者在 `DisabledChars.txt` 里 |
 | `[@HumNameExists]` | 有人用了 |
 | `[@ChangeHumNameOK]` | 马上要改。这一页里 `<$USERNAME>` 还是旧名字 |
+| `[@ChangeingHumName]` | 通过改名校验后显示一次进度。页面只写 `#SAY` 文字，可放 `@exit` 或 `@close` |
 | `[@ChangeHumNameFail]` | 没改成：在队伍里、在跨服地图、存盘出错 |
 
 - `Envir\NameLists` 里的名单（`ADDNAMELIST` 记的那些）自动换成新名字。

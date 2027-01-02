@@ -13,6 +13,13 @@ namespace Server.MirObjects
 
         internal bool CallScriptUiCallback(PlayerObject player,string key) => CallTriggerCore(player,key,true);
 
+        internal static void RunTransientDialog(PlayerObject player, Action show)
+        {
+            var state = new DialogState(player);
+            try { show(); }
+            finally { state.Restore(); }
+        }
+
         private bool CallTriggerCore(PlayerObject player, string key, bool firstOnly, NPCPage routedPage = null)
         {
             key = key.ToUpper();

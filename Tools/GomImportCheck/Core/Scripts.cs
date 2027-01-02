@@ -298,6 +298,12 @@ public sealed partial class ScriptConverter
             return Mapped($"[@_Online({name})]", "定时通知在线角色时，按各自的条件更新称号或头顶显示", true);
         if (!linked && TitlePage(name) is { } title)
             return Mapped(title, "换上或卸下称号后触发，请核对称号编号或名称", true);
+        if (name.Equals("ChangeingHumName", StringComparison.OrdinalIgnoreCase) && !IsRenameProgressDisplay(page))
+        {
+            Report("触发点", bare, Outcome.No, doc.Name, page.Line, page.Label, "",
+                "改名进度页只支持显示文字和关闭链接，其他内容保持停用");
+            return page.Label;
+        }
         if (_engine.AutoLoadsPage($"[{bare}]"))
         {
             Report("触发点", bare, Outcome.Ok, doc.Name, page.Line, page.Label);
@@ -327,6 +333,13 @@ public sealed partial class ScriptConverter
             return label;
         }
     }
+
+    private static bool IsRenameProgressDisplay(ScriptPage page) =>
+        page.Lines.Select(row => row.Text).Where(text => !TextFile.Skip(text)).All(text =>
+            (!text.StartsWith('#') || text.Equals("#SAY", StringComparison.OrdinalIgnoreCase)) &&
+            Regex.Matches(text, @"/(@[^<>\s]+)>").All(link =>
+                link.Groups[1].Value.Equals("@EXIT", StringComparison.OrdinalIgnoreCase) ||
+                link.Groups[1].Value.Equals("@CLOSE", StringComparison.OrdinalIgnoreCase)));
 
     private const int LongestLine = 8000;
     // ---------- 认不出的地方不能让后面的奖励照给 ----------

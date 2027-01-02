@@ -15,6 +15,7 @@ public static partial class ScriptTriggers
 {
     internal const string NewNameMark = "USERNEWNAME";
     private const string AutoPlayMark = "CLASSICAUTOPLAY", StallMark = "CLASSICSTALL";
+    private const string RenameProgressPage = "[@ChangeingHumName]";
 
     internal static void NameEvent(PlayerObject player, string name, string newName)
     {
@@ -25,8 +26,26 @@ public static partial class ScriptTriggers
     /// <summary>[@ChangeHumNameOK] 当场跑完，跑完才真的改。</summary>
     internal static void BeforeRename(PlayerObject player, string newName)
     {
+        ShowRenameProgress(player, newName);
         if (HasPage("[@ChangeHumNameOK]")) RunIntercept(player, ["[@ChangeHumNameOK]"], new Dictionary<string, string> { [NewNameMark] = newName, ["CLASSICRENAME"] = "1" });
     }
+
+    private static void ShowRenameProgress(PlayerObject player, string newName)
+    {
+        if (!HasPage(RenameProgressPage) || Envir?.DefaultNPC is not { } script) return;
+        var pages = script.NPCPages.Where(page => page.Key.Equals(RenameProgressPage, StringComparison.OrdinalIgnoreCase))
+            .Take(2).ToArray();
+        if (pages is not [var page] || page.SegmentList.Any(segment => segment.CheckList.Count != 0 ||
+            segment.ActList.Count != 0 || segment.ElseActList.Count != 0 ||
+            segment.Buttons.Concat(segment.ElseButtons).Concat(segment.GotoButtons)
+                .Any(link => !IsRenameProgressCloseLink(link)))) return;
+        NPCScript.RunTransientDialog(player, () =>
+            RunIntercept(player, [RenameProgressPage], new Dictionary<string, string> { [NewNameMark] = newName }));
+    }
+
+    private static bool IsRenameProgressCloseLink(string link) =>
+        link.Trim('[', ']').Equals("@EXIT", StringComparison.OrdinalIgnoreCase) ||
+        link.Trim('[', ']').Equals("@CLOSE", StringComparison.OrdinalIgnoreCase);
 
     internal static bool AllowAutoPlay(PlayerObject player)
     {

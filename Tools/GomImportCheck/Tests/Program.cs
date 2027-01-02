@@ -145,6 +145,12 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--改名进度自检"])
+    {
+        EtRenameProgressTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--第三仓库自检"])
     {
         EtThirdStoragePageTests.Run(work, Check);
