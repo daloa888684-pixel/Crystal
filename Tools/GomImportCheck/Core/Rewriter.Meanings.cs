@@ -205,8 +205,7 @@ public sealed partial class Rewriter
         rules["SETSHOWITEMMSG"] = (p, _) => _etItemAttributes && p is ["0"]
             ? new(["; SETSHOWITEMMSG 0（缺少指定穿戴物时默认不弹窗）"], "原命令关闭缺装备弹窗，保留服务端脚本诊断")
             : null;
-        rules["SETSTORAGEOPEN"] = (p, _) => _etItemAttributes &&
-            p is ["20130801", "20130802", "20130803", "20130804", "2", "20130806", "20130807", "20130808", "1", "20130810"]
+        rules["SETSTORAGEOPEN"] = (p, _) => _etItemAttributes && IsEtPermanentStorageOpen(p, "2")
             ? new(["SETSTORAGEOPEN 2 1"], "按手册确认第 5 项是第二页，第 9 项是开启，沿用账户仓库页")
             : null;
         var place = rules["GETUSERITEMNAME"];
@@ -238,6 +237,10 @@ public sealed partial class Rewriter
         rules["ADDTOCASTLEWARLIST"] = (p, line) => p is ["*"] ? new(["ADDATTACKSABUKALL"], "所有行会一起报名用 ADDATTACKSABUKALL") : null;
         rules["MAPMOVE"] = (p, line) => p.Length < 4 || !Accepts(line, false) ? null : new([line], "引擎不看第四个数（范围），所有人都落在同一格", true);
     }
+
+    internal static bool IsEtPermanentStorageOpen(string[] parts, string page) =>
+        parts is ["20130801", "20130802", "20130803", "20130804", var number,
+            "20130806", "20130807", "20130808", "1", "20130810"] && number == page;
 
     private void CheckMeanings(Dictionary<string, Func<string[], string, Plan?>> rules)
     {

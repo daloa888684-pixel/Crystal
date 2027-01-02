@@ -25,6 +25,7 @@
         MaxGuildNoticeLineLength = 100,
 
         StorageGridSize = 80,
+        StoragePageLimit = 3,
 
         MaxGroup = 15,
 

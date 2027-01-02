@@ -3127,13 +3127,17 @@ namespace Client.MirScenes
                     return;
             }
 
+            int available = p.Grid == MirGridType.Storage && !User.HasExpandedStorage
+                ? Math.Min(array.Length, Globals.StorageGridSize)
+                : array.Length;
+            int belt = Math.Min(GameScene.User.BeltIdx, available);
             if (p.Grid == MirGridType.Inventory && (p.Item.Info.Type == ItemType.Potion || p.Item.Info.Type == ItemType.Scroll || p.Item.Info.Type == ItemType.Amulet || (p.Item.Info.Type == ItemType.Script && p.Item.Info.Effect == 1)))
             {
                 if (p.Item.Info.Type == ItemType.Potion || p.Item.Info.Type == ItemType.Scroll || (p.Item.Info.Type == ItemType.Script && p.Item.Info.Effect == 1))
                 {
-                    for (int i = 0; i < 4; i++)
+                    for (int i = 0; i < Math.Min(4, available); i++)
                     {
-                        if (array[i] != null || (p.Grid == MirGridType.Storage && i >= Globals.StorageGridSize * (User.HasExpandedStorage ? 2 : 1))) continue;
+                        if (array[i] != null) continue;
                         array[i] = p.Item;
                         User.RefreshStats();
                         return;
@@ -3141,9 +3145,9 @@ namespace Client.MirScenes
                 }
                 else if (p.Item.Info.Type == ItemType.Amulet)
                 {
-                    for (int i = 4; i < GameScene.User.BeltIdx; i++)
+                    for (int i = 4; i < belt; i++)
                     {
-                        if (array[i] != null || (p.Grid == MirGridType.Storage && i >= Globals.StorageGridSize * (User.HasExpandedStorage ? 2 : 1))) continue;
+                        if (array[i] != null) continue;
                         array[i] = p.Item;
                         User.RefreshStats();
                         return;
@@ -3151,17 +3155,17 @@ namespace Client.MirScenes
                 }
             }
 
-            for (int i = GameScene.User.BeltIdx; i < array.Length; i++)
+            for (int i = belt; i < available; i++)
             {
-                if (array[i] != null || (p.Grid == MirGridType.Storage && i >= Globals.StorageGridSize * (User.HasExpandedStorage ? 2 : 1))) continue;
+                if (array[i] != null) continue;
                 array[i] = p.Item;
                 User.RefreshStats();
                 return;
             }
 
-            for (int i = 0; i < GameScene.User.BeltIdx; i++)
+            for (int i = 0; i < belt; i++)
             {
-                if (array[i] != null || (p.Grid == MirGridType.Storage && i >= Globals.StorageGridSize * (User.HasExpandedStorage ? 2 : 1))) continue;
+                if (array[i] != null) continue;
                 array[i] = p.Item;
                 User.RefreshStats();
                 return;
@@ -5277,6 +5281,7 @@ namespace Client.MirScenes
                 if (Storage[i] == null) continue;
                 Bind(Storage[i]);
             }
+            StorageDialog?.RefreshStorageAvailability();
         }
         private void SwitchGroup(S.SwitchGroup p)
         {

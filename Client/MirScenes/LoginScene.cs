@@ -156,7 +156,7 @@ namespace Client.MirScenes
             p.SupportsScriptBodyScale = true;
             p.SupportsScriptSpellRangeFrame = true;
             p.SupportsScriptEquipmentSlotText = true;
-            p.ScriptUiVersion = C.ClientVersion.EightItemBoxVersion;
+            p.ScriptUiVersion = C.ClientVersion.ThirdStoragePageVersion;
             p.SupportsCrossSiege = true;
             p.SupportsListParts = true;
             p.SupportsHeadIcons = true;

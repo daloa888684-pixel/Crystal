@@ -8,8 +8,8 @@ public partial class PlayerObject
     internal IEnumerable<(int Slot, UserItem Item)> GomStorageItems()
     {
         if (Account?.Storage == null || !CanAccessStorage()) yield break;
-        for (int slot = 0; slot < Account.Storage.Length; slot++)
-            if (Account.IsValidStorageIndex(slot) && Account.Storage[slot] is UserItem item)
+        for (int slot = 0; slot < StorageViewSize; slot++)
+            if (IsClientStorageIndex(slot) && Account.Storage[slot] is UserItem item)
                 yield return (slot, item);
     }
 

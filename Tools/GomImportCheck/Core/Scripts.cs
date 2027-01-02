@@ -693,6 +693,7 @@ public sealed partial class ScriptConverter
             }
             var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
                 ?? (check && luckSlot.HasValue ? EtLuckCheck(line, luckSlot.Value) : null)
+                ?? (section == Section.Act && !robot ? FreeEtThirdStoragePage(doc, page, number, line) : null)
                 ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
             References(doc, number, line, check);

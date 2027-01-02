@@ -376,7 +376,7 @@ public partial class NPCSegment
             case "GETSTORAGEITEMINFO":
                 if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int storageIndex) ||
                     player.Account?.Storage == null || storageIndex >= player.Account.Storage.Length ||
-                    !player.Account.IsValidStorageIndex(storageIndex))
+                    !player.IsClientStorageIndex(storageIndex))
                     return BadItemQuery("个人仓库格号无效或越界，从 0 起算");
                 return ReadGomStoredItem(player.GomStorageItems().FirstOrDefault(entry => entry.Slot == storageIndex).Item, SLValue(player, args[2]));
             default:
