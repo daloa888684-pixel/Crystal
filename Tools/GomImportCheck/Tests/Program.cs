@@ -84,6 +84,12 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--人物经验表自检"])
+    {
+        PlayerExperienceSectionTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--城防自检"]) { SiegeImportTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--迎新自检"]) { await NewPlayerTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--地图任务自检"]) { await MapQuestTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
