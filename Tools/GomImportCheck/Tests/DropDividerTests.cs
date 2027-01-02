@@ -12,13 +12,13 @@ internal static class DropDividerTests
         string name = "MonItems/样例鹿.txt";
         string source = Path.Combine(version, "Mir200", "Envir", name);
         string original = File.ReadAllText(source, Samples.Gbk);
-        File.WriteAllText(source, "'-----10\n'-----11-12\n'-----\n" +
+        File.WriteAllText(source, "-----10\n-----11-12\n'-----\n" +
             "'-----不是编号\n" + original, Samples.Gbk);
 
         var scan = Scanner.Scan(version);
         string output = scan.Output["Envir/Drops/样例鹿.txt"];
         check("旧编号分隔线只写注释",
-            output.StartsWith(";'-----10\r\n;'-----11-12\r\n;'-----\r\n", StringComparison.Ordinal), "");
+            output.StartsWith(";-----10\r\n;-----11-12\r\n;'-----\r\n", StringComparison.Ordinal), "");
         check("相似的未知行仍然报错", output.Contains("; [不支持] '-----不是编号"), "");
         check("未登记物品仍然报错", output.Contains("; [不支持] 1/3 没有的物品"), "");
 
