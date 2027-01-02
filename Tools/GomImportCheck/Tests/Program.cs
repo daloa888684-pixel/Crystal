@@ -78,6 +78,50 @@ string work = Path.Combine(Path.GetTempPath(), "GomImportCheckTests_" + Guid.New
 Directory.CreateDirectory(work);
 try
 {
+    if (args is ["--等级临时变量自检"])
+    {
+        string root = ImportSamples.Version(Path.Combine(work, "等级加减"));
+        string scripts = Path.Combine(root, "Mir200", "Envir", "Market_Def");
+        File.WriteAllText(Path.Combine(scripts, "等级-3.txt"), """
+            [@Main]
+            #IF
+            CHECKGAMEGOLD > 9
+            #ACT
+            GAMEGOLD - 10
+            CHANGELEVEL + 1
+            BREAK
+            [@Lower]
+            #ACT
+            CHANGELEVEL - 1
+            BREAK
+            [@Set]
+            #ACT
+            CHANGELEVEL = 30
+            BREAK
+            """, Samples.Gbk);
+        string reservedFile = Path.Combine(scripts, "变量-3.txt");
+        File.WriteAllText(reservedFile, "[@Main]\n#ACT\nMOV N9900 83\nBREAK", Samples.Gbk);
+        var scan = Scanner.Scan(root, etItemAttributes: true);
+        var changes = scan.Findings.Where(row => row.Name == "CHANGELEVEL").ToArray();
+        Check("加减使用未占用的临时数字", changes.Length == 3 &&
+            changes.Any(row => row.After.Contains("INC N9901 1", StringComparison.Ordinal)) &&
+            changes.Any(row => row.After.Contains("DEC N9901 1", StringComparison.Ordinal)) &&
+            changes.All(row => !row.After.Contains("U9999", StringComparison.Ordinal)));
+        Check("直接写等级仍转成原动作", changes.Any(row => row.After == "CHANGELEVEL 30"));
+
+        string occupied = string.Join("\n", Enumerable.Range(9900, 100)
+            .Select(number => FormattableString.Invariant($"MOV N{number} 83")));
+        File.WriteAllText(reservedFile, "[@Main]\n#ACT\n" + occupied + "\nBREAK", Samples.Gbk);
+        var noRoom = Scanner.Scan(root, etItemAttributes: true);
+        Check("无空闲临时数字时保持扣费页停用",
+            noRoom.Findings.Count(row => row.Name == "CHANGELEVEL" && row.Outcome == Outcome.No) == 2 &&
+            noRoom.Stopped.Any(page => page.File.EndsWith("等级-3.txt", StringComparison.Ordinal) && page.Page == "[@Main]"));
+        var originalMode = Scanner.Scan(root);
+        Check("普通 GOM 转换保持既有行为", originalMode.Findings.Any(row => row.Name == "CHANGELEVEL" &&
+            row.After.Contains("INC U9999 1", StringComparison.Ordinal)));
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--爆率分隔线自检"])
     {
         DropDividerTests.Run(work, Check);

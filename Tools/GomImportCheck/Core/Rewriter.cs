@@ -428,7 +428,7 @@ public sealed partial class Rewriter
         rules["CHANGELEVEL"] = (p, line) => p switch
         {
             ["=", var value, ..] => new([$"CHANGELEVEL {value}"], "引擎直接写等级"),
-            [("+" or "-") and var op, var value, ..] => new(["MOV U9999 <$LEVEL>", $"{(op == "+" ? "INC" : "DEC")} U9999 {value}", "CHANGELEVEL <$STR(U9999)>"], "引擎只能直接设等级，先算好再设（用了变量 U9999）"),
+            [("+" or "-") and var op, var value, ..] => RelativeLevel(op, value),
             _ => null,
         };
         rules["CHANGEGENDER"] = (p, line) => p.Length > 0 ? new(["CHANGEGENDER"], "引擎只能男女互换，不能指定成男或女", true) : null;
