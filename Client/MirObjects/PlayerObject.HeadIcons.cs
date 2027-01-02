@@ -8,9 +8,11 @@ public partial class PlayerObject
 {
     private static readonly HeadIconLayout HeadIconPositions = new();
     private (HeadIconCommand Icon, Point Offset)[] _headIcons = [];
+    private long _headIconStart;
 
     internal void ApplyHeadIcons(HeadIconCommand[] icons)
     {
+        _headIconStart = CMain.Time;
         _headIcons = HeadIconPositions.Arrange(icons, icon =>
             NpcLayoutAssets.GetLibrary(icon.Library)?.GetSize(icon.Image) ?? Size.Empty, CMain.SaveError);
     }
@@ -22,6 +24,6 @@ public partial class PlayerObject
         int y = HeadIconLayout.Bottom(DisplayRectangle.Y, RebirthLevel > 0 || TitleIndex > 0,
             RankLines(), GetRebirthNameColour(), static (line, colour) => RankLabel(line, colour).Size.Height);
         foreach (var (icon, offset) in _headIcons)
-            NpcLayoutAssets.GetLibrary(icon.Library)?.Draw(icon.Image, x + offset.X, y + offset.Y);
+            NpcLayoutAssets.GetLibrary(icon.Library)?.Draw(icon.FrameAt(CMain.Time - _headIconStart), x + offset.X, y + offset.Y);
     }
 }

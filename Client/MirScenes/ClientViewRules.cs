@@ -56,6 +56,12 @@ internal sealed class HeadIconLayout
                 continue;
             }
 
+            if (icon.HasPlacement)
+            {
+                row.Add((icon, new Point(icon.OffsetX, icon.OffsetY)));
+                continue;
+            }
+
             if (width != 0) width += 2;
             row.Add((icon, new Point(width, -size.Height)));
             width += size.Width;
@@ -63,7 +69,7 @@ internal sealed class HeadIconLayout
         for (int i = 0; i < row.Count; i++)
         {
             var (icon, offset) = row[i];
-            row[i] = (icon, new Point(offset.X - width / 2, offset.Y));
+            if (!icon.HasPlacement) row[i] = (icon, new Point(offset.X - width / 2, offset.Y));
         }
         return row.ToArray();
     }
