@@ -6,6 +6,55 @@ namespace Server.MirObjects
 {
     public partial class NPCSegment
     {
+        private bool ParseCustomTooltipCheck(string[] parts)
+        {
+            if (!parts[0].Equals("CHECKCUSTOMITEMVALUE", StringComparison.OrdinalIgnoreCase)) return false;
+            if (parts.Length is < 5 or > 6 ||
+                !CustomTooltipPosition(parts[1]) && !IsCustomTooltipPositionVariable(parts[1]) ||
+                !TryCustomTooltipComparison(parts, out _, out _))
+            {
+                ScriptPoint.Reject("CHECKCUSTOMITEMVALUE 要写 ET 装备位置、自定义行 0–9、比较符 < = >、整数 [0]；只支持首个值");
+            }
+            CheckList.Add(new NPCChecks(CheckType.CustomTooltipValue, parts));
+            return true;
+        }
+
+        private static bool CustomTooltipPosition(string text) =>
+            int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int position) && position is >= -1 and <= 18;
+
+        private static bool IsCustomTooltipPositionVariable(string text) =>
+            IsEtTemporaryVar(text) || ScriptVars.TryParseVar(text, out _) ||
+            text.StartsWith("<$STR(", StringComparison.OrdinalIgnoreCase) && text.EndsWith(")>", StringComparison.Ordinal);
+
+        private static bool TryCustomTooltipComparison(IList<string> parts, out int line, out int threshold)
+        {
+            line = threshold = 0;
+            return parts.Count is 5 or 6 &&
+                (parts.Count == 5 || parts[5] == "0") &&
+                parts[3] is "<" or "=" or ">" &&
+                int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out line) &&
+                line < CustomItemTooltip.MaxLines &&
+                int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out threshold);
+        }
+
+        // 空位置、未设置的行和无效参数都没有可比较的值，不能执行任一分支。
+        private static bool? CheckCustomTooltipValue(PlayerObject player, IList<string> parts)
+        {
+            if (!TryCustomTooltipComparison(parts, out int row, out int threshold)) return null;
+            string position = EtHumanValue(player, parts[1]);
+            if (!CustomTooltipPosition(position))
+            {
+                ScriptPoint.Reject("CHECKCUSTOMITEMVALUE 的装备位置没有取到 -1 或 0–18");
+                return null;
+            }
+            string slot = EtElementSlot(player, position);
+            if (slot == null) return null;
+            UserItem item = ItemBoxSystem.GetItem(player, slot, out _);
+            if (item?.Info == null || item.Count != 1 || !ItemBoxSystem.IsEquipment(item.Info.Type)) return null;
+            CustomEquipmentLine line = ItemTooltipStore.Find(item)?.Lines.Find(value => value.Slot == row);
+            return line == null ? null : GomCompare(parts[3], line.Value, threshold);
+        }
+
         private static bool ParseCustomTooltipAct(List<NPCActions> actions, string[] parts)
         {
             switch (parts[0].ToUpperInvariant())
