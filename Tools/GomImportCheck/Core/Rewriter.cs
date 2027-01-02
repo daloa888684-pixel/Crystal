@@ -54,6 +54,7 @@ public sealed partial class Rewriter
     private bool _robot;
 
     private readonly bool _etItemAttributes;
+    internal bool UsesEtItemAttributes => _etItemAttributes;
 
     public Rewriter(Engine engine, IEnumerable<string> maps, DialogPictures? pictures = null, bool etItemAttributes = false)
     {

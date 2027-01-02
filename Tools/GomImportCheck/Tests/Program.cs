@@ -127,6 +127,12 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--第三仓库自检"])
+    {
+        EtThirdStoragePageTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--ET项链魔御自检"]) { EquipmentSyntaxTests.EtAccessory(Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备试走"]) { await EquipmentSyntaxTests.Play(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }

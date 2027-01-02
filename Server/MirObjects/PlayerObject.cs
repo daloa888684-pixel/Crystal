@@ -580,7 +580,7 @@ namespace Server.MirObjects
             {
                 Account.HasExpandedStorage = false;
                 ReceiveChat(GameLanguage.ServerTextMap.GetLocalization(ServerTextKeys.ExpandedStorageExpired), ChatType.System);
-                Enqueue(new S.ResizeStorage { Size = Account.Storage.Length, HasExpandedStorage = Account.HasExpandedStorage, ExpiryTime = Account.ExpandedStorageExpiryDate });
+                SendStorageCapacity();
             }
 
             if (Fishing && Envir.Time > FishingTime)
@@ -4276,7 +4276,7 @@ namespace Server.MirObjects
 
                             if (Account.Gold >= cost)
                             {
-                                var sz = Account.ExpandStorage();
+                                Account.ExpandStorage();
 
                                 Account.Gold -= cost;
                                 Account.HasExpandedStorage = true;
@@ -4293,7 +4293,7 @@ namespace Server.MirObjects
                                 }
 
                                 Enqueue(new S.LoseGold { Gold = cost });
-                                Enqueue(new S.ResizeStorage { Size = sz, HasExpandedStorage = Account.HasExpandedStorage, ExpiryTime = Account.ExpandedStorageExpiryDate });
+                                SendStorageCapacity();
                             }
                             else
                             {
@@ -5595,7 +5595,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (grid == MirGridType.Storage && !Account.IsValidStorageIndex(index))
+            if (grid == MirGridType.Storage && !IsClientStorageIndex(index))
             {
                 Enqueue(p);
                 return;
@@ -5747,7 +5747,7 @@ namespace Server.MirObjects
                         return;
                     }
 
-                    if (!Account.IsValidStorageIndex(to))
+                    if (!IsClientStorageIndex(to))
                     {
                         Enqueue(p);
                         return;
@@ -5895,7 +5895,7 @@ namespace Server.MirObjects
                         return;
                     }
 
-                    if (!Account.IsValidStorageIndex(to))
+                    if (!IsClientStorageIndex(to))
                     {
                         Enqueue(p);
                         return;
@@ -6090,7 +6090,7 @@ namespace Server.MirObjects
                         return;
                     }
 
-                    if (!Account.IsValidStorageIndex(to) || !Account.IsValidStorageIndex(from))
+                    if (!IsClientStorageIndex(to) || !IsClientStorageIndex(from))
                     {
                         Enqueue(p);
                         return;
@@ -6185,7 +6185,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (!Account.IsValidStorageIndex(to))
+            if (!IsClientStorageIndex(to))
             {
                 Enqueue(p);
                 return;
@@ -6262,7 +6262,7 @@ namespace Server.MirObjects
                 return;
             }
 
-            if (!Account.IsValidStorageIndex(from))
+            if (!IsClientStorageIndex(from))
             {
                 Enqueue(p);
                 return;
@@ -6403,7 +6403,7 @@ namespace Server.MirObjects
 
             if (grid == MirGridType.Storage)
             {
-                if (!Account.IsValidStorageIndex(index))
+                if (!IsClientStorageIndex(index))
                 {
                     Enqueue(p);
                     return;
@@ -7271,12 +7271,12 @@ namespace Server.MirObjects
                 var nindex = -1;
                 for (int i = 0; i < array.Length; i++)
                 {
-                    if (array[i] != null || (grid == MirGridType.Storage && !Account.IsValidStorageIndex(i))) continue;
+                    if (array[i] != null || (grid == MirGridType.Storage && !IsClientStorageIndex(i))) continue;
                     nindex = i;
                     break;
                 }
 
-                if (!Account.IsValidStorageIndex(index) || !Account.IsValidStorageIndex(nindex))
+                if (!IsClientStorageIndex(index) || !IsClientStorageIndex(nindex))
                 {
                     Enqueue(p);
                     return;
@@ -7305,7 +7305,7 @@ namespace Server.MirObjects
                 {
                     for (int i = PotionBeltMinimum; i < PotionBeltMaximum; i++)
                     {
-                        if (array[i] != null || (grid == MirGridType.Storage && !Account.IsValidStorageIndex(i))) continue;
+                        if (array[i] != null || (grid == MirGridType.Storage && !IsClientStorageIndex(i))) continue;
                         array[i] = temp;
                         RefreshBagWeight();
                         return;
@@ -7315,7 +7315,7 @@ namespace Server.MirObjects
                 {
                     for (int i = AmuletBeltMinimum; i < AmuletBeltMaximum; i++)
                     {
-                        if (array[i] != null || (grid == MirGridType.Storage && !Account.IsValidStorageIndex(i))) continue;
+                        if (array[i] != null || (grid == MirGridType.Storage && !IsClientStorageIndex(i))) continue;
                         array[i] = temp;
                         RefreshBagWeight();
                         return;
@@ -7325,7 +7325,7 @@ namespace Server.MirObjects
 
             for (int i = BeltSize; i < array.Length; i++)
             {
-                if (array[i] != null || (grid == MirGridType.Storage && !Account.IsValidStorageIndex(i))) continue;
+                if (array[i] != null || (grid == MirGridType.Storage && !IsClientStorageIndex(i))) continue;
                 array[i] = temp;
                 RefreshBagWeight();
                 return;
@@ -7333,7 +7333,7 @@ namespace Server.MirObjects
 
             for (int i = 0; i < BeltSize; i++)
             {
-                if (array[i] != null || (grid == MirGridType.Storage && !Account.IsValidStorageIndex(i))) continue;
+                if (array[i] != null || (grid == MirGridType.Storage && !IsClientStorageIndex(i))) continue;
                 array[i] = temp;
                 RefreshBagWeight();
                 return;
@@ -7497,7 +7497,7 @@ namespace Server.MirObjects
 
             if (gridFrom == MirGridType.Storage)
             {
-                if (!Account.IsValidStorageIndex(index))
+                if (!IsClientStorageIndex(index))
                 {
                     Enqueue(p);
                     return;
@@ -7524,7 +7524,7 @@ namespace Server.MirObjects
 
             if (gridTo == MirGridType.Storage)
             {
-                if (!Account.IsValidStorageIndex(toIndex))
+                if (!IsClientStorageIndex(toIndex))
                 {
                     Enqueue(p);
                     return;
@@ -9324,6 +9324,19 @@ namespace Server.MirObjects
                 return;
             }
         }
+        private int StorageViewSize => Math.Min(Account.Storage.Length, Globals.StorageGridSize *
+            (Connection?.ScriptUiVersion >= C.ClientVersion.ThirdStoragePageVersion ? Globals.StoragePageLimit : 2));
+
+        internal bool IsClientStorageIndex(int index) => Account != null && index < StorageViewSize &&
+            Account.IsValidStorageIndex(index);
+
+        internal void SendStorageCapacity() => Enqueue(new S.ResizeStorage
+        {
+            Size = StorageViewSize,
+            HasExpandedStorage = Account.HasExpandedStorage,
+            ExpiryTime = Account.ExpandedStorageExpiryDate,
+        });
+
         public void SendStorage()
         {
             if (Settings.RequireStoragePassword && Account != null && Account.HasStoragePassword && !StorageUnlocked)
@@ -9335,7 +9348,8 @@ namespace Server.MirObjects
             if (Connection.StorageSent) return;
             Connection.StorageSent = true;
 
-            for (int i = 0; i < Account.Storage.Length; i++)
+            int size = StorageViewSize;
+            for (int i = 0; i < size; i++)
             {
                 UserItem item = Account.Storage[i];
                 if (item == null) continue;
@@ -9343,7 +9357,7 @@ namespace Server.MirObjects
                 CheckItem(item);
             }
 
-            Enqueue(new S.UserStorage { Storage = Account.Storage }); // Should be no alter before being sent.
+            Enqueue(new S.UserStorage { Storage = size == Account.Storage.Length ? Account.Storage : Account.Storage[..size] });
         }
 
         public void ResetStorageUnlock()

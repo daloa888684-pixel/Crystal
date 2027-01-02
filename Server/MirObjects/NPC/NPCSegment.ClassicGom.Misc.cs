@@ -88,15 +88,25 @@ public partial class NPCSegment
         table["CHANGEBAGCOUNT"] = new("CHANGEBAGCOUNT + 1", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), a.Count == 0 || a[0] is "+" or "=" ? null : a[0] == "-" ? "引擎的背包只能加不能减" : $"「{a[0]}」不对，要写 + 或 =",
             ClassicGomNumberAt(a, 1, 1, 206, "格数")), Act: ChangeClassicGomBag);
 
-        table["SETSTORAGEOPEN"] = new("SETSTORAGEOPEN 2 1", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2), ClassicGomNumberAt(a, 0, 2, 2, "第几个仓库"), ClassicGomNumberAt(a, 1, 1, 1, "开")), Act: call =>
+        table["SETSTORAGEOPEN"] = new("SETSTORAGEOPEN 2|3 1", a => ClassicGomFirstError(ClassicGomCount(a, 2, 2),
+            ClassicGomNumberAt(a, 0, 2, Globals.StoragePageLimit, "第几个仓库"), ClassicGomNumberAt(a, 1, 1, 1, "开")), Act: call =>
         {
             if (ClassicGomInTrigger(call)) return;
-            if (!call.Number(0, 2, 2, "第几个仓库", out _) || !call.Number(1, 1, 1, "开", out _)) return;
-            var account = call.Player.Account;
-            int size = account.ExpandStorage();
+            if (!call.Number(0, 2, Globals.StoragePageLimit, "第几个仓库", out long page) ||
+                !call.Number(1, 1, 1, "开", out _)) return;
+            var player = call.Player;
+            var account = player.Account;
+            var permanent = new DateTime(2999, 1, 1);
+            if (page == 3 && (!account.HasExpandedStorage || account.ExpandedStorageExpiryDate < permanent ||
+                account.Storage.Length < 2 * Globals.StorageGridSize))
+            {
+                call.Fail("开启第三页前，请先永久开启仓库第二页");
+                return;
+            }
+            account.ExpandStorage((int)page);
             account.HasExpandedStorage = true;
-            account.ExpandedStorageExpiryDate = new DateTime(2999, 1, 1);
-            call.Player.Enqueue(new S.ResizeStorage { Size = size, HasExpandedStorage = true, ExpiryTime = account.ExpandedStorageExpiryDate });
+            if (account.ExpandedStorageExpiryDate < permanent) account.ExpandedStorageExpiryDate = permanent;
+            player.SendStorageCapacity();
         });
 
         table["ADDGUILDMEMBER"] = new("ADDGUILDMEMBER 行会 [人名]", a => a.Count < 2 ? ClassicGomPassOn : ClassicGomCount(a, 2, 2), Act: call =>

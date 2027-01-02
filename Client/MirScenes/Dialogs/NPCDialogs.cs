@@ -2810,6 +2810,8 @@ namespace Client.MirScenes.Dialogs
         public MirButton Storage1Button, Storage2Button, RentButton, ProtectButton, CloseButton;
         public MirImageControl LockedPage;
         public MirLabel RentalLabel, StoragePasswordLabel;
+        private readonly MirButton _storage3Button;
+        private int _storagePage = 1;
         private bool _storageUnlocked;
         private bool _pendingOpenAfterPasswordSet;
         private bool _forcingPasswordSetup;
@@ -2873,6 +2875,19 @@ namespace Client.MirScenes.Dialogs
             {
                 RefreshStorage2();
             };
+            _storage3Button = new MirButton
+            {
+                AutoSize = false,
+                DrawImage = false,
+                Size = new Size(62, 20),
+                Location = new Point(152, 36),
+                Parent = this,
+                CenterText = true,
+                Text = "仓库 3",
+                Sound = SoundList.ButtonA,
+                Visible = false,
+            };
+            _storage3Button.Click += (_, _) => RefreshStoragePage(3);
             RentButton = new MirButton
             {
                 SkinPanel = InterfacePanel.Storage,
@@ -2949,11 +2964,11 @@ namespace Client.MirScenes.Dialogs
                 Visible = false
             };
 
-            Grid = new MirItemCell[10 * 16];
+            Grid = new MirItemCell[Globals.StorageGridSize * Globals.StoragePageLimit];
 
             for (int x = 0; x < 10; x++)
             {
-                for (int y = 0; y < 16; y++)
+                for (int y = 0; y < Grid.Length / 10; y++)
                 {
                     int idx = 10 * y + x;
 
@@ -3255,62 +3270,41 @@ namespace Client.MirScenes.Dialogs
             inputBox.Show();
         }
 
-        public void RefreshStorage1()
+        public void RefreshStorage1() => RefreshStoragePage(1);
+
+        public void RefreshStorage2() => RefreshStoragePage(2);
+
+        public void RefreshStorageAvailability() => RefreshStoragePage(_storagePage);
+
+        private void RefreshStoragePage(int page)
         {
             if (GameScene.User == null) return;
 
-            Storage1Button.Index = 743;
-            Storage1Button.HoverIndex = 743;
-            Storage2Button.Index = 746;
-            Storage2Button.HoverIndex = 746;
+            bool expanded = GameScene.User.HasExpandedStorage;
+            bool third = expanded && GameScene.Storage.Length >= Globals.StorageGridSize * Globals.StoragePageLimit;
+            if (page == 3 && !third) page = 1;
+            _storagePage = page;
+            _storage3Button.Visible = third;
+            _storage3Button.BackColour = page == 3 ? Color.FromArgb(112, 81, 35) : Color.FromArgb(49, 40, 31);
 
+            Storage1Button.Index = Storage1Button.HoverIndex = page == 1 ? 743 : 744;
+            Storage2Button.Index = Storage2Button.HoverIndex = page == 2 ? 745 : 746;
+
+            bool rentPage = page == 2;
+            RentButton.Visible = RentalLabel.Visible = rentPage;
+            LockedPage.Visible = rentPage && !expanded;
+            if (rentPage)
+            {
+                RentalLabel.Text = expanded
+                    ? GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ExpandedStorageExpiresOn) + GameScene.User.ExpandedStorageExpiryTime.ToString()
+                    : GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ExpandedStorageLocked);
+                RentalLabel.ForeColour = expanded ? Color.White : Color.Red;
+            }
+
+            int first = (page - 1) * Globals.StorageGridSize;
+            int last = LockedPage.Visible ? first : Math.Min(GameScene.Storage.Length, first + Globals.StorageGridSize);
             foreach (var grid in Grid)
-            {
-                if (grid.ItemSlot < Globals.StorageGridSize)
-                    grid.Visible = true;
-                else
-                    grid.Visible = false;
-            }
-
-            RentButton.Visible = false;
-            LockedPage.Visible = false;
-            RentalLabel.Visible = false;
-            StoragePasswordLabel.Visible = false;
-        }
-
-        public void RefreshStorage2()
-        {
-            if (GameScene.User == null) return;
-
-            Storage1Button.Index = 744;
-            Storage1Button.HoverIndex = 744;
-            Storage2Button.Index = 745;
-            Storage2Button.HoverIndex = 745;
-
-            RentalLabel.Visible = true;
-
-            if (GameScene.User.HasExpandedStorage)
-            {
-                RentButton.Visible = true;
-                LockedPage.Visible = false;
-                RentalLabel.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ExpandedStorageExpiresOn) + GameScene.User.ExpandedStorageExpiryTime.ToString();
-                RentalLabel.ForeColour = Color.White;
-            }
-            else
-            {
-                RentalLabel.Text = GameLanguage.ClientTextMap.GetLocalization(ClientTextKeys.ExpandedStorageLocked);
-                RentalLabel.ForeColour = Color.Red;
-                RentButton.Visible = true;
-                LockedPage.Visible = true;
-            }
-
-            foreach (var grid in Grid)
-            {
-                if (grid.ItemSlot < Globals.StorageGridSize || !GameScene.User.HasExpandedStorage)
-                    grid.Visible = false;
-                else
-                    grid.Visible = true;
-            }
+                grid.Visible = grid.ItemSlot >= first && grid.ItemSlot < last;
             StoragePasswordLabel.Visible = false;
         }
 

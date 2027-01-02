@@ -297,7 +297,7 @@ GETITEMADDVALUE -1 2 <$STR(M10)>
 | 小退 | `LOGOUT` | 能用 | 同左 |  |
 | 改管理权限 | `CHANGEPERMISSION 10` | 没有 | — | 不做，太危险。照抄这一步不会做，日志会报错。 |
 | 清仓库密码 | `CLEARPASSWORD` | 能用 | 同左 |  |
-| 开启第二页仓库 | ET 手册十参数示例 | `SETSTORAGEOPEN 2 1` | 开启账号的第二页 | ET 导入核对八个占位值、第 5 项为 2、第 9 项为 1。第三页及关闭写法需要人工处理。 |
+| 开启仓库扩展页 | ET 手册十参数示例 | `SETSTORAGEOPEN 2 1`、`SETSTORAGEOPEN 3 1` | 永久开启账号的第二页或第三页 | ET 导入核对八个占位值及开启参数。第三页只转换同一免费动作里先开第二页再开第三页的写法。 |
 | 杀怪经验倍数 | `KILLMONEXPRATE 200 3600` | 能用 | 同左 | 一样，200 是两倍。攻击 POWERRATE、爆率 KILLMONBURSTRATE 也一样。 |
 | 改速度 | `CHANGESPEED 0 3` | 要改写 | `CHANGESPEED 1 3` | 第一个数写 1 到 3，1 跑步、2 攻击、3 施法。写 0 没反应。 |
 | 强制攻击模式 | `SETHUMATTACKMODE 1` | 认得，意思不一样 | `SETHUMATTACKMODE 全体` | 照抄不报错，但数字和 GOM 不一样，1 在这里是组队。写中文。 |
