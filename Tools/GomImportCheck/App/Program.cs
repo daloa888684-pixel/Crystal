@@ -10,6 +10,7 @@ internal static class Program
     /// 双击打开窗口；把版本文件夹拖到程序图标上，会自动开始检查。
     /// 命令行：GOM版本导入检查.exe --检查 --源 版本文件夹 [--图片 导出的图片文件夹] [--输出 结果文件夹]
     /// 　　　　GOM版本导入检查.exe --搬入 --源 版本文件夹 --服务端 雄哥服务端文件夹 [--输出 结果文件夹] [--正式] [--加进现有] [--用盛大编号]，不写 --正式 就是试搬
+    /// 检查和搬入 ET 版本可以加 --用ET附加属性编号。
     /// 返回 0 全部支持，1 检查完了但有要处理的，2 没有检查成。
     /// </summary>
     [STAThread]
@@ -39,7 +40,7 @@ internal static class Program
                 string Next() => i + 1 < args.Length ? args[++i] : throw new UserException($"{args[i]} 后面少了内容");
                 switch (args[i])
                 {
-                    case "--检查" or "--搬入" or "--正式" or "--加进现有": break;
+                    case "--检查" or "--搬入" or "--正式" or "--加进现有" or "--用ET附加属性编号": break;
                     case "--用盛大编号" when args.Contains("--搬入"): break;
                     case "--服务端": server = Next(); break;
                     case "--源": source = Next(); break;
@@ -52,13 +53,13 @@ internal static class Program
             if (args.Contains("--搬入"))
             {
                 if (output.Length == 0) output = ImportReport.DefaultOutput(source);
-                var moved = Importer.Run(new() { Version = source, Server = server, Output = output, Trial = !args.Contains("--正式"), KeepWorld = args.Contains("--加进现有"), UseShandaNumbers = args.Contains("--用盛大编号"), Pictures = pictures });
+                var moved = Importer.Run(new() { Version = source, Server = server, Output = output, Trial = !args.Contains("--正式"), KeepWorld = args.Contains("--加进现有"), UseShandaNumbers = args.Contains("--用盛大编号"), EtItemAttributes = args.Contains("--用ET附加属性编号"), Pictures = pictures });
                 if (moved.TestServer.Length > 0) moved.Start = TrialStart.Run(moved.TestServer, (Environment.ProcessPath!, []), _ => { });
                 ImportReport.Write(moved);
                 return !ImportReport.Conclusion(moved).Good || moved.Tallies.Any(t => t.Failed > 0) || moved.Looks.Entries.Any(e => e.Basis == LookBasis.Unsure) ? 1 : 0;
             }
             if (output.Length == 0) output = Report.DefaultOutput(source);
-            var result = Scanner.Scan(source, null, pictures);
+            var result = Scanner.Scan(source, null, pictures, etItemAttributes: args.Contains("--用ET附加属性编号"));
             Report.Write(result, output);
             return !result.Checks.CanStart || result.Count(Outcome.No) + result.Missing.Count + result.Encrypted.Count + result.LoadProblems.Count > 0 ? 1 : 0;
         }

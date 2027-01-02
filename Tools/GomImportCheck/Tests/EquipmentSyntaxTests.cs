@@ -10,6 +10,28 @@ namespace GomImportCheck.Tests;
 
 internal static class EquipmentSyntaxTests
 {
+    public static void EtAccessory(Action<string, bool, string> check)
+    {
+        using var engine = new Engine();
+        var legacy = new Rewriter(engine, []);
+        var et = new Rewriter(engine, [], etItemAttributes: true);
+        Check(et, "CHECKITEMADDVALUE 3 1 > 4", "CHECKITEMADDVALUE 项链 魔御 > 4", true);
+        Check(et, "CHANGEITEMADDVALUE 3 1 + 2", "CHANGEITEMADDVALUE 项链 魔御 + 2", false);
+        Check(et, "CHECKITEMADDVALUE -1 1 = 2", "CHECKITEMADDVALUE -1 魔御 = 2", true, "项链");
+        Check(et, "CHECKITEMADDVALUE -1 1 = 2", null, true);
+        Check(et, "CHECKITEMADDVALUE -1 12 = 2", null, true, "项链");
+        Check(et, "CHANGEITEMADDVALUE 2 2 + 1", null, false);
+        Check(legacy, "CHECKITEMADDVALUE 3 1 > 4", null, true);
+
+        void Check(Rewriter rewriter, string original, string? wanted, bool condition, string? boxType = null)
+        {
+            var rewritten = rewriter.Line(original, condition, boxType: boxType);
+            bool passed = wanted == null ? rewritten.Outcome == Outcome.No :
+                rewritten.Outcome == Outcome.Auto && rewritten.Lines.SequenceEqual([wanted]);
+            check(original, passed, rewritten.Note);
+        }
+    }
+
     public static void Run(string work, Action<string, bool, string> check)
     {
         using (var engine = new Engine())

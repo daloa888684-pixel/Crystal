@@ -9,22 +9,22 @@ public static class Scanner
     private static readonly object Gate = new();
 
     /// <param name="pictures">自己从补丁里导出来的图片，按图库分文件夹放。可以不给。</param>
-    public static ScanResult Scan(string folder, Action<string>? progress = null, string? pictures = null)
+    public static ScanResult Scan(string folder, Action<string>? progress = null, string? pictures = null, bool etItemAttributes = false)
     {
         // 引擎用全局状态，同一时间只能扫一个
-        lock (Gate) return Run(folder, progress ?? (_ => { }), pictures, true);
+        lock (Gate) return Run(folder, progress ?? (_ => { }), pictures, true, etItemAttributes: etItemAttributes);
     }
 
     /// <summary>别的也要用引擎全局状态的活，和扫描排队做。</summary>
     internal static T Alone<T>(Func<T> work) { lock (Gate) return work(); }
 
     // 搬入时还要算上底板保留的地图、物品和出生点，只在最终数据上读一次地形。
-    internal static ScanResult ForImport(string folder, Action<string> progress, string? pictures, string server)
+    internal static ScanResult ForImport(string folder, Action<string> progress, string? pictures, string server, bool etItemAttributes)
     {
-        lock (Gate) return Run(folder, progress, pictures, false, server);
+        lock (Gate) return Run(folder, progress, pictures, false, server, etItemAttributes);
     }
 
-    private static ScanResult Run(string folder, Action<string> progress, string? pictures, bool readOnly, string? server = null)
+    private static ScanResult Run(string folder, Action<string> progress, string? pictures, bool readOnly, string? server = null, bool etItemAttributes = false)
     {
         progress("找版本文件…");
         var version = new GameVersion(folder);
@@ -40,7 +40,7 @@ public static class Scanner
         using var engine = new Engine();
         var data = new DataConverter(engine, result);
         data.ReadMaps();
-        var rewriter = new Rewriter(engine, data.Maps, result.Pictures);
+        var rewriter = new Rewriter(engine, data.Maps, result.Pictures, etItemAttributes);
         result.Purpose = rewriter.Purpose;
         progress("检查脚本…");
         var scripts = new ScriptConverter(engine, rewriter, result, data.Maps);

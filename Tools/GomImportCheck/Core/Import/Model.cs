@@ -18,6 +18,8 @@ public sealed class ImportOptions
     public StartChoice? SelectedStart { get; init; }
     /// <summary>给支持的外观字段填写盛大原编号加 20000。默认按外观对照表搬。</summary>
     public bool UseShandaNumbers { get; init; }
+    /// <summary>源版本使用 ET 的附加属性编号。</summary>
+    public bool EtItemAttributes { get; init; }
     /// <summary>同名时默认改用 GOM 数值的种类：物品、怪物、技能、地图。不在里面的跳过。</summary>
     public HashSet<string> UseGom { get; init; } = [];
     /// <summary>导出的 NPC 窗口图片，可以空着。</summary>
