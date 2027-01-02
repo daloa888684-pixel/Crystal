@@ -145,6 +145,12 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--技能旧名自检"])
+    {
+        EtSkillReferenceAliasTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--攻城申请自检"])
     {
         using var engine = new Engine();

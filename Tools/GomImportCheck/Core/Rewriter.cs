@@ -299,14 +299,14 @@ public sealed partial class Rewriter
 
     private string? ResolveSkill(string name)
     {
-        var id = Skills.Resolve(name, out _);
+        var id = Skills.Resolve(name, out _, conversionAliases: _etItemAttributes);
         return id == Spell.None ? null : id.ToString();
     }
 
     private Plan SkillLine(string command, string[] p, bool check)
     {
         if (p.Length == 0) return No("请填写技能名");
-        var spell = Skills.Resolve(p[0], out string issue);
+        var spell = Skills.Resolve(p[0], out string issue, conversionAliases: _etItemAttributes);
         if (spell == Spell.None)
         {
             string name = p[0].Trim('"');

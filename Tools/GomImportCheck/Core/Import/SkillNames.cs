@@ -73,11 +73,27 @@ internal sealed class SkillNames
 
     internal const string Unmatched = "底板没有能按名字确认的技能";
 
-    public Spell Resolve(string name, out string issue)
+    internal static Spell EtReferenceAlias(string name) => ReferenceNames.Key(name.Trim('"')) switch
+    {
+        "解毒术" => Spell.Purification,
+        "擒龙手" => Spell.Entrapment,
+        _ => Spell.None,
+    };
+
+    public Spell Resolve(string name, out string issue, bool conversionAliases = false)
     {
         if (name.Length >= 2 && name[0] == '"' && name[^1] == '"') name = name[1..^1];
         string key = ReferenceNames.Key(name);
         bool found = _names.TryGetValue(key, out var spell);
+        if (!found && conversionAliases)
+        {
+            var alias = EtReferenceAlias(key);
+            if (alias != Spell.None && _available.Contains(alias))
+            {
+                found = true;
+                spell = alias;
+            }
+        }
         issue = found ? spell == Spell.None ? "名字对应多个技能，请核对底板" : "" :
             key.Length > 0 && key.All(char.IsDigit) ? "只有编号，不能按名字确认技能" : Unmatched;
         return found ? spell : Spell.None;

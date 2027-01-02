@@ -607,7 +607,7 @@ public sealed partial class Importer
                     if (item.Type == ItemType.Scroll && reference != null) item.Effect = reference.Effect;
                     break;
                 case ItemType.Book:
-                    var spell = _names.Skill(name, out string issue);
+                    var spell = _names.SkillReference(name, out string issue, _options.EtItemAttributes);
                     if (spell == Spell.None) { item.Type = ItemType.Nothing; Note(kind, name, $"{row.Where}，{issue}，书搬成了普通物品，学不了"); }
                     else item.Shape = (byte)spell;
                     item.RequiredClass = shape switch { 0 => RequiredClass.Warrior, 1 => RequiredClass.Wizard, 2 => RequiredClass.Taoist, _ => RequiredClass.None };
@@ -849,6 +849,13 @@ public sealed partial class Importer
             {
                 string name = FirstText(row, "MagName", "Name", "名称", "技能名称");
                 if (name.Length == 0) { Count("技能")[3]++; continue; }
+                var alias = _options.EtItemAttributes ? SkillNames.EtReferenceAlias(name) : Spell.None;
+                if (alias != Spell.None && _names.SkillReference(name, out _, true) == alias)
+                {
+                    Count("技能")[3]++;
+                    Note("技能", name, $"{row.Where}，引用名转为 {alias}，沿用底板技能参数");
+                    continue;
+                }
                 var spell = _names.Skill(name, out string issue);
                 int at = spell == Spell.None ? -1 : Envir.Main.MagicInfoList.FindIndex(m => m.Spell == spell);
                 if (at < 0)

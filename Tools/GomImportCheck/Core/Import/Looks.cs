@@ -168,6 +168,9 @@ public sealed class ReferenceNames
 
     public Spell Skill(string name, out string issue) => _skills.Resolve(name, out issue);
 
+    internal Spell SkillReference(string name, out string issue, bool conversionAliases) =>
+        _skills.Resolve(name, out issue, conversionAliases);
+
     private static void Add<T>(Dictionary<string, List<T>> index, T value, params string[] names)
     {
         foreach (string name in names.Where(n => n.Length > 0).Select(Key).Distinct())
