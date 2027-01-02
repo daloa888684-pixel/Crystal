@@ -71,6 +71,30 @@ public partial class NPCSegment
             if (!monster.Dead && change != 0) new ScriptHealthTicks(monster, (int)change, 1, 500, -1, 0).Apply();
         });
 
+        table["M.MAKEPOSION"] = new("M.MAKEPOSION 5 秒数",
+            a => ClassicGomFirstError(ClassicGomCount(a, 2, 2),
+                a.Count > 0 && a[0] != "5" ? "当前只支持怪物麻痹（类型 5）" : null,
+                ClassicGomNumberAt(a, 1, 1, 300, "秒数")),
+            Act: call =>
+            {
+                if (!call.Number(1, 1, 300, "秒数", out long seconds)) return;
+                var player = call.Player;
+                if (ScriptTriggers.CurrentTarget(player, chosen: false) is not MonsterObject { Dead: false, Master: null } monster ||
+                    player.CurrentMap != monster.CurrentMap || !monster.IsAttackTarget(player))
+                {
+                    call.Fail("没有可麻痹的当前受击怪物");
+                    return;
+                }
+                monster.ApplyPoison(new Poison
+                {
+                    Owner = player,
+                    PType = PoisonType.Paralysis,
+                    Duration = seconds,
+                    TickTime = Envir.Time + 1000,
+                    TickSpeed = 1000
+                }, player);
+            });
+
         table["ALLOWDROP"] = new("ALLOWDROP 1", a => ClassicGomFirstError(ClassicGomCount(a, 0, 1), a.Count > 0 ? ClassicGomNumberAt(a, 0, 0, 1, "掉不掉") : null), Act: call =>
         {
             if (ClassicGomOption(call, 0, 1, "掉不掉", out int allow) && !ScriptTriggers.DecideDrop(call.Player, allow == 1)) call.Fail("只能写在爆率文件里“物品|@页面”指的那一页里");

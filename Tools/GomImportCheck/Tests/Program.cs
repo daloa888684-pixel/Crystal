@@ -127,6 +127,22 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--怪物麻痹自检"])
+    {
+        using var engine = new Engine();
+        var rewrite = new Rewriter(engine, []);
+        foreach (string line in new[] { "M.MAKEPOSION 5 3", "M.MAKEPOSION 5 <$STR(U1)>" })
+            Check(line, rewrite.Line(line, false).Outcome != Outcome.No);
+        foreach (string line in new[] { "M.MAKEPOSION 0 3", "M.MAKEPOSION 5 0", "M.MAKEPOSION 5 301", "M.MAKEPOSION 5 3 1", "M.MAKEPOSION 5" })
+        {
+            var rejected = rewrite.Line(line, false);
+            Check(line, rejected.Outcome == Outcome.No, rejected.Note);
+        }
+        var timed = rewrite.Line("M.MAKEPOSION 5 3", false, robot: true);
+        Check("定时页没有当前受击怪物", timed.Outcome == Outcome.No, timed.Note);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备试走"]) { await EquipmentSyntaxTests.Play(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
