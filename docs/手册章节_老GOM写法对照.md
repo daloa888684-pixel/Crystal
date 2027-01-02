@@ -230,6 +230,7 @@
 | 老写法 | 搬入结果 | 含义 |
 |---|---|---|
 | `CHECKITEMADDVALUE 1 7 = 3` | `CHECKITEMADDVALUE 武器 强度 = 3` | 判断这把武器的附加强度 |
+| `CHECKITEMADDVALUE -1 1 = 0`（已确认原库 19 类标签框） | `ETCHECKBOXLUCK 3 = 0` | 读取 3 号框实物的附加幸运，原库类型与原名要能对上。 |
 | `CHANGEITEMADDVALUE 1 6 + 2` | `CHANGEITEMADDVALUE 武器 攻击速度 + 2` | 增加武器附加攻速 |
 | `GETITEMADDVALUE 1 6 <$STR(M10)>` | `GETITEMADDVALUE 武器 攻击速度 U4010` | 结果存进数字变量，后文的 M10 一起改 |
 | `TAKEONITEM 木剑 <$STR(N1)>` | `TAKEON 木剑 <$STR(U5001)>` | 按物品名找木剑，运行时按老位置号穿戴 |
