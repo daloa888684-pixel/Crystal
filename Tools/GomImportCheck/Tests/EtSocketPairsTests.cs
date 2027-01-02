@@ -31,6 +31,17 @@ internal static class EtSocketPairsTests
             #ACT
             TAKE 样例药 1
             {insert}
+            [@核对提示]
+            #ACT
+            TAKE {gem} 1
+            SENDMSG 6 核对提示
+            LOCALMESSAGE "实物继续核对" System
+            {insert}
+            [@核对动态提示]
+            #ACT
+            {remove}
+            LOCALMESSAGE "<$USERNAME>" System
+            GIVE {gem} 1
             [@核对收费同段]
             #ACT
             TAKEGOLD 3
@@ -42,11 +53,11 @@ internal static class EtSocketPairsTests
             Version = source, Server = server, Output = Path.Combine(work, "镶嵌结果"), Trial = true
         }).Scan;
         var sockets = scan.Findings.Where(row => row.Name.Equals("SOCKETABLEITEM", StringComparison.OrdinalIgnoreCase)).ToList();
-        check("只合并两个可复核的实物转移", sockets.Count == 4 &&
-            sockets.Count(row => row.Outcome == Outcome.Auto) == 2 &&
+        check("只合并可复核的实物和固定提示", sockets.Count == 6 &&
+            sockets.Count(row => row.Outcome == Outcome.Auto) == 3 &&
             sockets.Any(row => row.After.Contains("ETSOCKETMOVE IN")) &&
             sockets.Any(row => row.After.Contains("ETSOCKETMOVE OUT")), string.Join(" / ", sockets.Select(row => row.Note)));
-        check("材料不同或带额外收费的段保持停用", sockets.Count(row => row.Outcome == Outcome.No) == 2 &&
-            scan.Stopped.Count(page => page.File.EndsWith("核对-3.txt")) == 2, "");
+        check("不同材料、动态提示或额外收费的段保持停用", sockets.Count(row => row.Outcome == Outcome.No) == 3 &&
+            scan.Stopped.Count(page => page.File.EndsWith("核对-3.txt")) == 3, "");
     }
 }
