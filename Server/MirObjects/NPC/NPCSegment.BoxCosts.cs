@@ -19,6 +19,15 @@ public partial class NPCSegment
         {
             var p = act.Params;
             if (IsRankAction(act)) rankAction ??= act;
+            if (act.Type == ActionType.ClassicGom &&
+                (p[0] == ClassicGomInvalid && p.Count == 2 && p[1] == EtBoxLuckChange ||
+                p[0] == EtBoxLuckChange && acts.Any(other => !ReferenceEquals(other, act) &&
+                    other.Type is not (ActionType.LocalMessage or ActionType.Break))))
+            {
+                using var here = (act.Source with { Role = player.Name, Page = Page?.Key }).Enter();
+                ScriptPoint.RejectCost("项链改幸运自带费用，请单独放在一段，未执行其他收发或改动");
+                return false;
+            }
             changes |= act.Type is ActionType.RenewLevel or ActionType.SetRebirth || GivesTitle(act);
             // 免费授予、收回称号照常逐句执行。只有同时收款或收料时，才核对整笔晋升。
             pays |= BagOrCurrencyCost(act) || act.Type == ActionType.InvalidCost ||

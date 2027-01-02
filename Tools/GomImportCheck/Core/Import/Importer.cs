@@ -479,6 +479,7 @@ public sealed partial class Importer
         _duplicateBaseItems = world.ItemInfoList.GroupBy(i => i.Name.Replace(" ", ""), StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Skip(1).Any()).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         int lastDigit = 0;
+        var etNecklaces = new List<string>();
         foreach (var (row, name, mode, type, reference) in rows)
         {
             string key = name.Replace(" ", "");
@@ -530,8 +531,12 @@ public sealed partial class Importer
             }
             if (color.HasValue) _result.ItemNameColors[item.Index] = color.Value;
             _result.Items.Add(item);
+            if (_options.EtItemAttributes && mode is (19 or 20 or 21) && item.Type == ItemType.Necklace)
+                etNecklaces.Add(FormattableString.Invariant($"{item.Index}\t{mode}\t{item.Name}"));
             TrackItemUse(item, row, mode);
         }
+        if (_options.EtItemAttributes)
+            Edit("Configs/EtNecklaceTypes.txt", _ => "; 编号、原 StdMode、原名。只登记已采用的 ET 项链。" + Environment.NewLine + string.Join(Environment.NewLine, etNecklaces));
         if (lastDigit > 0) _result.Warnings.Add($"有 {lastDigit} 件物品的名字结尾带数字或方括号，引擎显示时会把这一段去掉（只是显示，脚本和爆率不受影响）");
     }
 

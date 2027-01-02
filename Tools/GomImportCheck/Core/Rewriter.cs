@@ -14,6 +14,7 @@ public sealed record Rewrite(Outcome Outcome, string Name, IReadOnlyList<string>
 /// </summary>
 public sealed partial class Rewriter
 {
+    internal bool UsesEtItemAttributes => _etItemAttributes;
     private readonly Engine _engine;
     private readonly DialogPictures? _pictures;
     private readonly HashSet<string> _maps;
