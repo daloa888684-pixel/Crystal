@@ -105,7 +105,7 @@ namespace Server.MirObjects
             ["DETOXIFCATION"] = (1, 2),
             ["GETSTATEVALUE"] = (3, 4),
             ["GMEXECUTE"] = (2, 24),
-            ["SETSUCKDAMAGE"] = (2, 2),
+            ["SETSUCKDAMAGE"] = (2, 5),
             ["STRUCKDAMAGEABSORB"] = (3, 3),
             ["HIGHLEVELKILLMONFIXEXP"] = (2, 2),
             ["CHANGENAMECOLOR"] = (2, 2),
@@ -161,11 +161,15 @@ namespace Server.MirObjects
         {
             if (!PlayerActions.TryGetValue(command, out var arity)) return false;
             string[] tokens = ParseArguments(ScriptLangTokens(line).ToArray());
-            if (tokens.Length < arity.Min || tokens.Length > arity.Max)
+            if (tokens.Length < arity.Min || tokens.Length > arity.Max ||
+                command.Equals("SETSUCKDAMAGE", StringComparison.OrdinalIgnoreCase) && tokens.Length is not (2 or 5))
             {
                 if (command.Equals("CHANGEEXP", StringComparison.OrdinalIgnoreCase) && tokens.ElementAtOrDefault(1) == "-")
                     return InvalidCost(actions, "扣除经验需要数量，可选的聚灵珠参数只接受 0");
-                GomParseError($"{command} 参数数量不正确（{line}）");
+                if (command.Equals("SETSUCKDAMAGE", StringComparison.OrdinalIgnoreCase))
+                    ScriptPoint.Reject("应写固定吸收点数，或运算符、吸收池总量、千分比和成功率");
+                else
+                    GomParseError($"{command} 参数数量不正确（{line}）");
             }
             else
             {
@@ -676,9 +680,26 @@ namespace Server.MirObjects
                     if (player.GomExecuteGm(string.Join(" ", p.Skip(1).Select(token => SLValue(player, token))))) return;
                     break;
                 case "SETSUCKDAMAGE":
-                    if (TryPlayerAmount(player, p[1], out int absorb))
+                    if (p.Count == 2)
                     {
-                        player.GomDamageAbsorb = absorb;
+                        if (TryPlayerAmount(player, p[1], out int absorb))
+                        {
+                            player.GomDamageAbsorb = absorb;
+                            return;
+                        }
+                    }
+                    else if (p.Count == 5)
+                    {
+                        string operation = SLValue(player, p[1]);
+                        if (operation is ("+" or "-" or "=") &&
+                            TryPlayerAmount(player, p[2], out int pool) && pool is >= 1 and <= PlayerObject.GomDamagePoolLimit &&
+                            TryPlayerAmount(player, p[3], out int poolRate) && poolRate is >= 1 and <= 1000 &&
+                            TryPlayerAmount(player, p[4], out int chance) && chance is >= 1 and <= 100)
+                        {
+                            player.GomSetDamagePool(operation, pool, poolRate, chance);
+                            return;
+                        }
+                        ScriptPoint.Reject("吸收池要求运算符 +、- 或 =，总量 1～2000000000，比例 1～1000，成功率 1～100");
                         return;
                     }
                     break;

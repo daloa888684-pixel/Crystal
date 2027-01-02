@@ -337,7 +337,11 @@ void Rules()
     Line("CHANGEITEMADDVALUE -1 2 = 5", Outcome.No);
     Line("TAKEONITEM 样例剑 99", Outcome.No);
     Line("UPDATEBOXITEM 99", Outcome.No);
-    Line("SETSUCKDAMAGE = 2 3 4", Outcome.No);
+    Line("SETSUCKDAMAGE = 2 3 4", Outcome.Ok);
+    Line("SETSUCKDAMAGE + 200 <$STR(N$池比例)>0 100", Outcome.Ok);
+    Line("SETSUCKDAMAGE = 2 3", Outcome.No);
+    Line("SETSUCKDAMAGE = 2", Outcome.No);
+    Line("SETSUCKDAMAGE 7", Outcome.Ok);
     Line("GAMEGOLD - 5", Outcome.Auto, "TAKECREDIT 5");
     Line("GAMEGOLD = 5", Outcome.Auto, "TAKECREDIT <$CREDIT> / GIVECREDIT 5");
     Line("DELAYGOTO 2500 @页", Outcome.Auto, "DELAYGOTO 3 @页");

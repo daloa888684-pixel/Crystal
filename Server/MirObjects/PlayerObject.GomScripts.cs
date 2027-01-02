@@ -21,6 +21,8 @@ namespace Server.MirObjects
         private uint _gomLastHitTarget;
         private long _gomPriorHit = -1, _gomPruneTime;
         private int _gomNextDamage = -1, _gomPlayerDamageRate = 100, _gomMonsterDamageRate = 100;
+        private int _gomDamagePool, _gomDamagePoolRate, _gomDamagePoolChance;
+        internal const int GomDamagePoolLimit = 2_000_000_000;
         private string _gomDeathSource;
         private bool _gomExecutingCommand;
         private bool _gomModeInvisible, _gomModeInvulnerable;
@@ -165,10 +167,29 @@ namespace Server.MirObjects
             return (int)Math.Min(int.MaxValue, (long)damage * rate / 100);
         }
 
+        internal void GomSetDamagePool(string operation, int amount, int rate, int chance)
+        {
+            _gomDamagePool = operation switch
+            {
+                "+" => (int)Math.Min(GomDamagePoolLimit, (long)_gomDamagePool + amount),
+                "-" => Math.Max(0, _gomDamagePool - amount),
+                _ => amount
+            };
+            _gomDamagePoolRate = rate;
+            _gomDamagePoolChance = chance;
+        }
+
         internal int GomAdjustIncomingHit(MapObject attacker, int damage)
         {
             int perMonster = attacker is MonsterObject monster ? GomGetMonsterAbsorb(monster.Info) : 0;
-            return (int)Math.Max(0, (long)damage - GomDamageAbsorb - perMonster);
+            int remaining = (int)Math.Max(0, (long)damage - GomDamageAbsorb - perMonster);
+            if (_gomDamagePool == 0 || remaining == 0) return remaining;
+
+            int absorbed = (int)Math.Min(_gomDamagePool, (long)remaining * _gomDamagePoolRate / 1000);
+            if (absorbed == 0 || _gomDamagePoolChance < 100 && Envir.Random.Next(100) >= _gomDamagePoolChance) return remaining;
+
+            _gomDamagePool -= absorbed;
+            return remaining - absorbed;
         }
     }
 }
