@@ -31,6 +31,26 @@ namespace Server.MirObjects
         internal DateTime ScriptLastWar => _scriptWar.LastWar;
         internal DateTime ScriptOwnerSince => _scriptWar.OwnerId == GuildInfo.Owner ? _scriptWar.OwnerSince : default;
 
+        internal DateTime? ScriptWarDisplayStart(DateTime now)
+        {
+            if (WarIsOn) return WarStartTime != default ? WarStartTime : null;
+            if (Info.WarLength < 1 || CrossSiegeWar.Manages(this)) return null;
+
+            DateTime? scripted = _scriptWar.Applicants.Count > 0 && _scriptWar.StartsAt != default
+                ? _scriptWar.StartsAt < now ? now : _scriptWar.StartsAt
+                : null;
+            if (Info.Type == ConquestType.Request && GuildInfo.AttackerID == -1) return scripted;
+
+            DateTime available = _quietUntil > now ? _quietUntil : now;
+            DateTime? scheduled = ScheduledWar(available)?.Start;
+            for (int days = 0; scheduled == null && days <= 7; days++)
+            {
+                DateTime next = available.Date.AddDays(days).AddHours(Info.StartHour);
+                if (next >= available && CheckDay(next.DayOfWeek)) scheduled = next;
+            }
+            return scripted is { } request && (scheduled == null || request < scheduled) ? request : scheduled;
+        }
+
         private void LoadScriptWar()
         {
             string text = DurableStore.OptionalText(ScriptWarPath);
