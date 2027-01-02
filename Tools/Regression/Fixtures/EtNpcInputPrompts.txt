@@ -1,7 +1,7 @@
 [@Main]
 #SAY
 <直接输入/@Prompt> <店铺名称/@@InputString1> <旧版输入/@@Manual> <普通页/@Another>
-<带标题的输入/@@InputString2(请输入 shop 名称)> <找不到回调/@Missing>
+<带标题的输入/@@InputString2(请输入展柜名称，名称可以使用中文字符和空格，确认以后返回当前 shop 列表)> <找不到回调/@Missing>
 
 [@Prompt]
 #ACT

@@ -51,12 +51,13 @@ internal static partial class Scenarios
         await Reply(first, "QA-ET-01:");
 
         firstGuide = await OpenGuide(first, token);
-        await first.Select(firstGuide, "@@InputString2(请输入 shop 名称)", token);
+        await first.Select(firstGuide, "@@InputString2(请输入展柜名称，名称可以使用中文字符和空格，确认以后返回当前 shop 列表)", token);
         var captioned = await first.Expect<S.NPCRequestInput>(token);
-        Check.That(captioned.Prompt == "请输入 shop 名称" && captioned.PageName.StartsWith("[!ETINPUT:", StringComparison.Ordinal),
+        Check.That(captioned.Prompt == "请输入展柜名称，名称可以使用中文字符和空格，确认以后返回当前 shop 列表" && captioned.PageName.StartsWith("[!ETINPUT:", StringComparison.Ordinal),
             "带括号的旧式入口应发出原大小写标题并绑定到单 @ 回调");
         await Answer(first, captioned, "甲铺");
         await Reply(first, "QA-ET-02:甲铺");
+        await first.Ping(token);
 
         firstGuide = await OpenGuide(first, token);
         await first.Select(firstGuide, "@Missing", token);
