@@ -54,6 +54,19 @@ public partial class NPCSegment
                     call.Player.CanGainItem(new UserItem(info) { Count = 1, CurrentDura = info.Durability, MaxDura = info.Durability });
             });
 
+        table["M.CHECKNAMELIST"] = new("M.CHECKNAMELIST 名单文件", a => ClassicGomCount(a, 1, 1), Check: call =>
+        {
+            if (ScriptTriggers.CurrentTarget(call.Player, chosen: false) is not MonsterObject { Dead: false, Master: null } monster ||
+                monster.CurrentMap != call.Player.CurrentMap)
+                return false;
+            string file = call.Text(0);
+            if (!GomTextFiles.TryResolve(file, out string path, out string error)) call.Fail(error);
+            else if (!File.Exists(path)) call.Fail($"找不到怪物名单文件 {file}");
+            else if (GomTextFiles.PeekLines(path, out error) is not { } lines) call.Fail(error);
+            else return lines.Any(line => !GomTextFiles.IsComment(line) && GomTextFiles.SameLine(line, monster.Info.Name));
+            return false;
+        });
+
         table["CHECKNAMELISTPOSITION"] = new("CHECKNAMELISTPOSITION 名单文件 < 10 P0",
             a => ClassicGomFirstError(a.Count == 0 ? "少写了名单文件" : null, ClassicGomCompareAt(a, 1), ClassicGomNumberAt(a, 2, 0, int.MaxValue, "行数"),
                 ClassicGomCount(a, 3, 4), a.Count == 4 ? ClassicGomTargetAt(a, 3) : null),

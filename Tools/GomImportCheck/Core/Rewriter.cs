@@ -139,7 +139,7 @@ public sealed partial class Rewriter
     private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled);
     private static readonly Regex HardPath = new(@"(?<![A-Za-z])[A-Za-z]:[\\/]\S*\.(txt|ini|csv)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     /// <summary>从 Envir\NameLists 开始找文件的命令。GOM 从 Envir 开始找，写成 ..\ 才是同一个文件。</summary>
-    private static readonly Regex NameList = new(@"^(CHECK|ADD|DEL|CLEAR)(GUILD)?NAMELIST$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex NameList = new(@"^(?:M\.CHECK|(?:CHECK|ADD|DEL|CLEAR)(?:GUILD)?)NAMELIST$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Dictionary<string, string> Operators = new() { ["?"] = ">=", ["=>"] = ">=", ["=<"] = "<=", ["=="] = "=" };
 
     /// <summary>引号外面的制表符、全角空格、连着的空格，统一成一个半角空格。提示文字里的空格是排版，只动命令和前两个参数中间的。</summary>

@@ -127,6 +127,20 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--怪物名单自检"])
+    {
+        using var engine = new Engine();
+        var rewrite = new Rewriter(engine, []);
+        string line = @"M.CHECKNAMELIST ..\QuestDiary\样例名单.txt";
+        var read = rewrite.Line(line, true);
+        Check("一个原名单参数", read.Outcome != Outcome.No, read.Note);
+        var extra = rewrite.Line(line + " 样例怪", true);
+        Check("不接受第二个目标参数", extra.Outcome == Outcome.No, extra.Note);
+        var timed = rewrite.Line(line, true, robot: true);
+        Check("定时页没有当前受击怪物", timed.Outcome == Outcome.No, timed.Note);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备试走"]) { await EquipmentSyntaxTests.Play(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
