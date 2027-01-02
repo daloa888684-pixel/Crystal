@@ -41,7 +41,8 @@ internal sealed class TitleChangeFixture : FixtureProfile
             ("戴", "", "WEARTITLE 队正", "好"),
             ("转生", "", "TAKEITEM QaTitlePowder 1\nTAKEGOLD 21\nMOV U9999 <$REBIRTH>\nINC U9999 1\nRENEWLEVEL <$STR(U9999)> 0 0", "好"),
             ("命名次数", "", "TAKEGOLD 21\nMOV N$转 <$RELEVEL>\nINC N$转 1\nRENEWLEVEL <$STR(N$转)> 30", "好"),
-            ("目标次数", "", "TAKEGOLD 21\nSETREBIRTH 1\nCONFERTITLE 13", "好"),
+            ("设升转目标", "", "MOV N$已确认转数 1", "好"),
+            ("目标次数", "", "TAKEGOLD 21\nSETREBIRTH <$STR(N$已确认转数)>\nCONFERTITLE 13", "好"),
             ("同一次数", "", "TAKEGOLD 21\nSETREBIRTH 1", "好"),
             ("清转生", "", "TAKEGOLD 5\nSETREBIRTH 0", "好"),
             ("扣料清转生", "", "TAKEITEM QaTitlePowder 1\nSETREBIRTH 0\nTAKECREDIT 5", "好"),
@@ -190,6 +191,7 @@ internal static partial class Scenarios
             await Panel(b, 0, 13);
             Check.That(b.Gold == 1000, "免费换称号不改余额");
             await OldGomPages.Page(b, "卸校尉", "好", token);
+            await OldGomPages.Page(b, "设升转目标", "好", token);
             await OldGomPages.Page(b, "目标次数", "好", token);
             await Panel(b, 1, 13);
             Check.That(b.Gold == 979, "指定转数并授称号的余额不符");
@@ -211,7 +213,7 @@ internal static partial class Scenarios
             Check.That(b.Gold == 956, "免费清零或已清零时余额改变");
         }
         await lab.Stop();
-        OldGomPages.Logs(Path.Combine(evidence, "称号结算", $"server-{port}.log"), "晋升预检无法确定", "RENEWLEVEL",
+        OldGomPages.Logs(Path.Combine(evidence, "称号结算", $"server-{port}.log"), "RENEWLEVEL",
             "清转生不能收取费用或材料", "SETREBIRTH");
         await lab.Start(port, token, "resume-node");
         using var back = await Join(1, port, false, token);

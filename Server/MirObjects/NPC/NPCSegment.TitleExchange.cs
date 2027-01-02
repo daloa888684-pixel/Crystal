@@ -11,18 +11,27 @@ public partial class NPCSegment
         act is { Type: ActionType.TakeExtraLook, Params: ["0", _] } ||
         act is { Type: ActionType.GomPlayer, Params: [var command, _] } && command.Equals("DEPRIVETITLE", StringComparison.OrdinalIgnoreCase);
 
-    // 预检只看本段已经赋过的值，不执行脚本，也不修改玩家或全服变量。
+    // 预检只读既有状态和本段可以确定的赋值，不执行脚本，也不修改玩家或全服变量。
     private sealed class PromotionValues(PlayerObject player)
     {
         private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
+        private bool _unknownWrite;
         public int? Rebirth = player.RebirthLevel;
 
         private static string Key(ScriptVars.VarRef v) => $"{v.Scope}:{v.Temporary}:{v.IsString}:{v.Key}";
 
-        public string Read(string text, bool plainVariable = false)
+        private string ReadVariable(ScriptVars.VarRef variable, bool allowEntryValue)
+        {
+            if (_values.TryGetValue(Key(variable), out string known)) return known;
+            return allowEntryValue && !_unknownWrite ? ScriptVars.GetString(player, variable) : null;
+        }
+
+        public string Read(string text, bool plainVariable = false, bool allowEntryValue = false)
         {
             if (text.Equals("<$REBIRTH>", StringComparison.OrdinalIgnoreCase) ||
                 text.Equals("<$RELEVEL>", StringComparison.OrdinalIgnoreCase)) return Rebirth?.ToString();
+            if (allowEntryValue && text.Equals("<$LEVEL>", StringComparison.OrdinalIgnoreCase))
+                return _unknownWrite ? null : player.Level.ToString();
 
             var wrapped = ClassicGomWrapped.Match(text);
             string name;
@@ -34,10 +43,10 @@ public partial class NPCSegment
                     ScriptTriggers.TryGetArg(player, arg, out string value)) return value;
             }
             else if (text.StartsWith('%')) name = text[1..];
-            else if (plainVariable && ScriptVars.TryParseVar(text, out var source)) return _values.GetValueOrDefault(Key(source));
+            else if (plainVariable && ScriptVars.TryParseVar(text, out var source)) return ReadVariable(source, allowEntryValue);
             else return text.Contains("<$") || text.Contains('%') ? null : text;
 
-            return SLTarget(player, name, out var v) ? _values.GetValueOrDefault(Key(v)) : null;
+            return SLTarget(player, name, out var v) ? ReadVariable(v, allowEntryValue) : null;
         }
 
         public void Observe(NPCActions act)
@@ -57,21 +66,31 @@ public partial class NPCSegment
                     break;
                 case ActionType.ClassicGom when p is ["MOV" or "INC" or "DEC", _, ..]:
                     var wrapped = ClassicGomWrapped.Match(p[1]);
-                    if (wrapped.Groups[1].Length != 0) return;
+                    if (wrapped.Groups[1].Length != 0)
+                    {
+                        ForgetUnknownWrites();
+                        return;
+                    }
                     name = wrapped.Success ? wrapped.Groups[2].Value : p[1];
                     op = p[0] == "INC" ? "+" : p[0] == "DEC" ? "-" : "=";
                     rhs = p.Count == 2 ? "1" : string.Join(" ", p.Skip(2));
                     break;
                 case ActionType.ScriptLang or ActionType.VarsFetch or ActionType.ClassicGom:
-                    _values.Clear(); // 可能改写同名变量，不拿之前的值当本次结果。
+                    ForgetUnknownWrites();
                     return;
                 default:
                     return;
             }
-            if (!SLTarget(player, name, out var variable)) return;
+            if (!SLTarget(player, name, out var variable))
+            {
+                ForgetUnknownWrites();
+                return;
+            }
             string key = Key(variable);
-            string value = Read(rhs, act.Type == ActionType.ScriptVar);
-            _values.Remove(key, out string previous);
+            string previous = ReadVariable(variable, true);
+            string value = Read(rhs, act.Type == ActionType.ScriptVar, true);
+            // 被改过但不能确定的值不能回头用进段前的旧值。
+            _values[key] = null;
             if (value == null) return;
             if (op == "=") _values[key] = value;
             else if (op is "+" or "-" && long.TryParse(previous, out long left) && long.TryParse(value, out long right))
@@ -79,6 +98,13 @@ public partial class NPCSegment
                 try { _values[key] = ScriptVars.Calculate(op, left, right).ToString(); }
                 catch (OverflowException) { _values[key] = ScriptVars.TooLarge; }
             }
+        }
+
+        private void ForgetUnknownWrites()
+        {
+            _values.Clear();
+            _unknownWrite = true;
+            Rebirth = null;
         }
     }
 
@@ -100,23 +126,19 @@ public partial class NPCSegment
                     return Refuse(act, "转生功能未开启、转生参数不全或一次设置多次转生");
                 renewed = true;
                 int current = player.RebirthLevel;
-                string target = values.Read(p[0]);
+                string target = values.Read(p[0], allowEntryValue: true);
+                if (target == null) return Refuse(act, "收取前无法确定转生目标");
                 // 收费或收料的分支在执行第一笔前整段拒绝。免费清转生不走这里。
                 if (!renew && int.TryParse(target, out int reset) && reset == 0)
                     return Refuse(act, "清转生不能收取费用或材料");
                 int limit = RebirthTitleConfig.MaxRebirth;
                 if (current >= limit) return Refuse(act, $"已到转生上限 {limit}");
-                string level = renew ? values.Read(p[1]) : "0";
-                if (level != null && !ushort.TryParse(level, out _)) return Refuse(act, $"转后等级「{level}」无效");
-                if (target == null) values.Rebirth = null;
-                else
-                {
-                    if (!int.TryParse(target, out int next) || next <= current)
-                        return Refuse(act, $"转生目标「{target}」无效或没有增加");
-                    // 与 SetRebirth、RenewLevel 相同，未满时本次最多升到上限。
-                    values.Rebirth = Math.Min(limit, next);
-                }
-                if (level == null || target == null) Dynamic(act, "转数或转后等级");
+                string level = renew ? values.Read(p[1], allowEntryValue: true) : "0";
+                if (!ushort.TryParse(level, out _)) return Refuse(act, $"转后等级「{level}」无法确认");
+                if (!int.TryParse(target, out int next) || next <= current)
+                    return Refuse(act, $"转生目标「{target}」无效或没有增加");
+                // 与 SetRebirth、RenewLevel 相同，未满时本次最多升到上限。
+                values.Rebirth = Math.Min(limit, next);
                 continue;
             }
             if (act.Type == ActionType.Rebirth ||
