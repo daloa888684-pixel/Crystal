@@ -73,10 +73,17 @@ public sealed partial class Importer
             {
                 number++;
                 string line = raw.Trim();
-                if (line.StartsWith('[')) { section = line; continue; }
+                if (line.StartsWith('[')) { section = TextFile.StripComment(line).Trim(); continue; }
                 if (TextFile.Skip(line) || line.IndexOf('=') is not (> 0 and var at)) continue;
                 string key = line[..at].Trim(), value = line[(at + 1)..].Trim();
-                if (Regex.IsMatch(key, @"^Level\d+$", RegexOptions.IgnoreCase)) { if (section.Equals("[Exp]", StringComparison.OrdinalIgnoreCase) || name == "Exps.ini") _setup[key] = value; }
+                if (Regex.IsMatch(key, @"^Level\d+$", RegexOptions.IgnoreCase))
+                {
+                    if (section.Equals("[Exp]", StringComparison.OrdinalIgnoreCase) || name == "Exps.ini" && section.Length == 0)
+                    {
+                        _setup[key] = value;
+                        _setupLocations[key] = $"{name} 第 {number} 行";
+                    }
+                }
                 else if (_setup.TryAdd(key, value)) _setupLocations[key] = $"{name} 第 {number} 行";
             }
         }
@@ -301,10 +308,14 @@ public sealed partial class Importer
 
     private void Levels()
     {
-        var levels = _setup.Where(p => Regex.IsMatch(p.Key, @"^Level\d+$", RegexOptions.IgnoreCase)).Select(p => (Level: int.TryParse(p.Key[5..], out int level) ? level : 0, Good: long.TryParse(p.Value, out long exp) && exp > 0, Exp: exp)).Where(l => l.Level > 0).OrderBy(l => l.Level).ToList();
+        var levels = _setup.Where(p => Regex.IsMatch(p.Key, @"^Level\d+$", RegexOptions.IgnoreCase))
+            .Select(p => (p.Key, Level: int.TryParse(p.Key[5..], out int level) ? level : 0,
+                Good: long.TryParse(p.Value, out long exp) && exp > 0, Exp: exp))
+            .Where(l => l.Level > 0).OrderBy(l => l.Level).ToList();
         if (levels.Count == 0) return;
-        string source = Outside("Exps.ini") != null ? "Exps.ini" : "!Setup.txt";
-        foreach (var bad in levels.Where(l => !l.Good)) Note("升级经验", $"Level{bad.Level}", "不是大于 0 的数，用前一级的", true);
+        string source = levels.Any(l => _setupLocations[l.Key].StartsWith("Exps.ini ", StringComparison.OrdinalIgnoreCase)) ? "Exps.ini" : "!Setup.txt";
+        foreach (var bad in levels.Where(l => !l.Good))
+            Note("升级经验", bad.Key, $"{_setupLocations[bad.Key]}，经验须为大于 0 的整数，未采用该条", true);
         var good = levels.Where(l => l.Good && l.Level <= 500).ToList();
         if (good.Count == 0) return;
         Edit("Configs/ExpList.ini", old => Ini.Set(old, good.Select(l => ("Exp", "Level" + l.Level, l.Exp.ToString(CultureInfo.InvariantCulture)))));
