@@ -53,9 +53,12 @@ public sealed partial class Rewriter
     public Dictionary<string, string> RobotVariables { get; } = [];
     private bool _robot;
 
-    public Rewriter(Engine engine, IEnumerable<string> maps, DialogPictures? pictures = null)
+    private readonly bool _etItemAttributes;
+
+    public Rewriter(Engine engine, IEnumerable<string> maps, DialogPictures? pictures = null, bool etItemAttributes = false)
     {
         _engine = engine;
+        _etItemAttributes = etItemAttributes;
         _pictures = pictures;
         _maps = new(maps, StringComparer.OrdinalIgnoreCase);
         // 引擎自己的 N1、S1 这些只有一位数，MUL、DIV 也不认，所以一律换成 U、T、G。
