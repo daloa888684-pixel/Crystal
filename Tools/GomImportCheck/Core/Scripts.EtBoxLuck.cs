@@ -15,6 +15,7 @@ public sealed partial class ScriptConverter
             !page.Lines.Any(line => BoxLuckCheck.IsMatch(TextFile.StripComment(line.Text).Trim()))) return null;
 
         if (LuckBoxFromPutPage(doc, page) is { } directSlot) return directSlot;
+        if (LuckBoxFromFeeGuard(doc, page) is { } feeSlot) return feeSlot;
 
         // 只处理唯一入口是物品放入触发，且入口明确核对了同一格 StdMode 19 的读取页。
         // 收费、跨格转移、重新关联和一般项链判断继续走原保护。
@@ -37,6 +38,46 @@ public sealed partial class ScriptConverter
             .Where(line => line.Length != 0 && !line.StartsWith("//")).ToArray();
         string[] expected = ["#ACT", $"SETUPGRADEITEM {slot}", "#OR", $"EQUAL <$BOXITEM[{slot}].STDMODE> 19", "#ACT", $"GOTO {label}"];
         return prefix.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase) ? int.Parse(slot, CultureInfo.InvariantCulture) : null;
+    }
+
+    private static int? LuckBoxFromFeeGuard(ScriptDoc doc, ScriptPage page)
+    {
+        string[] body = page.Lines.Select(line => TextFile.StripComment(line.Text))
+            .Where(line => !TextFile.Skip(line) && line is not ("{" or "}")).ToArray();
+        int acts = Array.FindIndex(body, line => line.Equals("#ACT", StringComparison.OrdinalIgnoreCase));
+        if (acts < 3 || body.Length != acts + 5 ||
+            !body[0].Equals("#IF", StringComparison.OrdinalIgnoreCase) ||
+            !Regex.IsMatch(body[1], @"^CHECKGAMEGOLD\s+>\s+\d+$", RegexOptions.IgnoreCase) ||
+            body[2..acts].Any(line => !BoxLuckCheck.IsMatch(line) &&
+                !Regex.IsMatch(line, @"^CHECKITEM\s+\S+\s+\d+$", RegexOptions.IgnoreCase)) ||
+            !Regex.IsMatch(body[acts + 1], @"^GOTO\s+@\S+$", RegexOptions.IgnoreCase) ||
+            !body[acts + 2].Equals("#ELSEACT", StringComparison.OrdinalIgnoreCase) ||
+            !body[acts + 3].StartsWith("MESSAGEBOX ", StringComparison.OrdinalIgnoreCase) ||
+            !body[acts + 4].Equals("BREAK", StringComparison.OrdinalIgnoreCase)) return null;
+
+        string link = "/" + Bare(page.Label) + ">";
+        var menus = doc.Pages.Where(menu => menu.Lines.Any(line =>
+            !TextFile.Skip(line.Text) && line.Text.Contains(link, StringComparison.OrdinalIgnoreCase))).Take(2).ToArray();
+        if (menus is not [var source]) return null;
+        var slots = source.Lines.Where(line => !TextFile.Skip(line.Text))
+            .SelectMany(line => Regex.Matches(line.Text, @"<ITEMBOX:([0-7]):", RegexOptions.IgnoreCase))
+            .Select(tag => tag.Groups[1].Value).Distinct().Take(2).ToArray();
+        if (slots is not [var slot]) return null;
+
+        var entrances = doc.Pages.Where(entrance => entrance.Label.Equals($"[@ItemIntoBox{slot}]", StringComparison.OrdinalIgnoreCase))
+            .Take(2).ToArray();
+        if (entrances is not [var put]) return null;
+        var gate = put.Lines.Select(line => Regex.Replace(TextFile.StripComment(line.Text), @"\s+", " "))
+            .Where(line => !TextFile.Skip(line) && line is not ("{" or "}")).ToArray();
+        if (gate.Length != 11 || !gate[5].StartsWith("GOTO @", StringComparison.OrdinalIgnoreCase) ||
+            !gate[9].StartsWith("MESSAGEBOX ", StringComparison.OrdinalIgnoreCase)) return null;
+        string[] first = ["#ACT", $"SETUPGRADEITEM {slot}", "#OR", $"EQUAL <$BOXITEM[{slot}].STDMODE> 19"];
+        string[] last = ["BREAK", "#ELSEACT", $"RETURNBOXITEM {slot}"];
+        return gate.Take(4).SequenceEqual(first, StringComparer.OrdinalIgnoreCase) &&
+            gate[4].Equals("#ACT", StringComparison.OrdinalIgnoreCase) &&
+            gate[6..9].SequenceEqual(last, StringComparer.OrdinalIgnoreCase) &&
+            gate[10].Equals("BREAK", StringComparison.OrdinalIgnoreCase)
+            ? int.Parse(slot, CultureInfo.InvariantCulture) : null;
     }
 
     private static int? LuckBoxFromPutPage(ScriptDoc doc, ScriptPage page)
@@ -70,7 +111,7 @@ public sealed partial class ScriptConverter
             return null;
         string converted = FormattableString.Invariant($"ETCHECKBOXLUCK {slot} {value.Groups[1]} {expected}");
         return _engine.Probe(converted, true).Verdict == Verdict.Ok
-            ? new(Outcome.Auto, "CHECKITEMADDVALUE", [converted], "放入触发已核对同一格原库类型 19，运行时再核对框内实物的附加幸运")
+            ? new(Outcome.Auto, "CHECKITEMADDVALUE", [converted], "已核对同一格原库类型 19，运行时再核对框内实物的附加幸运")
             : null;
     }
 }

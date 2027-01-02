@@ -35,12 +35,75 @@ internal static class EtBoxTagLuckTests
         Inspect("同一段另有扣款", script.Replace("{tag}", tag).Replace("RETURNBOXITEM 3", "TAKECREDIT 1"), true, false);
         Inspect("非ET模式", script.Replace("{tag}", tag), false, false);
 
+        string fee = """
+            [@Main]
+            #SAY
+            <ITEMBOX:3:0:47:50:30:36:15:*:251#放入样例项链> <确认/@Fee>
+            [@ItemIntoBox3]
+            #ACT
+            SETUPGRADEITEM 3
+            #OR
+            EQUAL <$BOXITEM[3].STDMODE> 19
+            #ACT
+            GOTO @Welcome
+            BREAK
+            #ELSEACT
+            RETURNBOXITEM 3
+            MESSAGEBOX 只允许放入项链
+            BREAK
+            [@Welcome]
+            #SAY
+            已放入
+            [@Fee]
+            #IF
+            CHECKGAMEGOLD > 99
+            CHECKITEMADDVALUE -1 1 < 10
+            #ACT
+            GOTO @Pay
+            #ELSEACT
+            MESSAGEBOX 条件不足
+            BREAK
+            [@Pay]
+            #ACT
+            GAMEGOLD - 100
+            UnsupportedSampleAction
+            """;
+        Fee("同一格明确接收19，转换读幸运，目标扣款页仍保护", fee, true);
+        Fee("另一格出现后保留原保护", fee.Replace("<确认/@Fee>", tag.Replace(":3:", ":4:") + " <确认/@Fee>"), false);
+        Fee("原放入允许的类型对不上，保留原保护", fee.Replace("STDMODE> 19", "STDMODE> 20"), false);
+        Fee("判断后本段直接扣款，保留原保护", fee.Replace("GOTO @Pay", "GAMEGOLD - 100\nGOTO @Pay"), false);
+
+        const string pickup = "[@Main]\n#IF\nNOT CHECKCONTAINSTEXT <$G_CURRTEMNAME> ";
+        const string feedback = "\n#ACT\nMESSAGEBOX 条件成立\nBREAK";
+        Space("单独的全角空格保留原否定条件", pickup + "\u3000" + feedback, true);
+        Space("普通行尾空格不作为实参", pickup + "  " + feedback, false);
+
         void Inspect(string title, string text, bool et, bool convert)
         {
             File.WriteAllText(file, text, Samples.Gbk);
             var scan = Scanner.Scan(root, etItemAttributes: et);
             var result = scan.Findings.Single(row => row.Name == "CHECKITEMADDVALUE");
             check(title, convert ? result.Outcome == Outcome.Auto && result.After == "ETCHECKBOXLUCK 3 = 0"
+                : result.Outcome == Outcome.No, result.Note);
+        }
+
+        void Fee(string title, string text, bool convert)
+        {
+            File.WriteAllText(file, text, Samples.Gbk);
+            var scan = Scanner.Scan(root, etItemAttributes: true);
+            var result = scan.Findings.Single(row => row.Name == "CHECKITEMADDVALUE");
+            check(title, convert
+                ? result.Outcome == Outcome.Auto && result.After == "ETCHECKBOXLUCK 3 < 10" &&
+                    scan.Stopped.Any(page => page.Page == "[@Pay]")
+                : result.Outcome == Outcome.No, result.Note);
+        }
+
+        void Space(string title, string text, bool convert)
+        {
+            File.WriteAllText(file, text, Samples.Gbk);
+            var result = Scanner.Scan(root, etItemAttributes: true).Findings.Single(row => row.Name == "CHECKCONTAINSTEXT");
+            check(title, convert
+                ? result.Outcome == Outcome.Auto && result.After == "NOT CHECKCONTAINSTEXT <$G_CURRTEMNAME> \"\u3000\""
                 : result.Outcome == Outcome.No, result.Note);
         }
     }
