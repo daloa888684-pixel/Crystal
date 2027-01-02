@@ -20,8 +20,9 @@ public sealed partial class ScriptConverter
     private static readonly HashSet<string> MenuLibraries = new(StringComparer.OrdinalIgnoreCase)
     {
         "Prguse", "Prguse2", "Prguse3", "UI_32bit", "BuffIcon", "Help", "Title", "MagIcon", "MagIcon2",
-        "Items", "StateItems", "StateItem"
+        "Items", "StateItems", "StateItem", EtMenuLibrary
     };
+    private const string EtMenuLibrary = "NewopUI";
     private static readonly Regex ButtonPage = new(@"^\[@ButtonClick([1-9]|1[0-9]|20)\]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex ButtonNumber = new(@"<\$(LEVEL|REBIRTH|RELEVEL|REBORN|STR\(U[0-9]{1,4}\))>",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -166,9 +167,15 @@ public sealed partial class ScriptConverter
                 for (int i = 1; !usedNames.Add(name); i++) name = $"GomMenu{style.Id}_{slot}_{i}";
                 _buttonNames.Add(style, name);
                 string text = ButtonNumber.IsMatch(style.Title) ? "" : style.Title;
+                bool etMenu = style.Library.Equals(EtMenuLibrary, StringComparison.OrdinalIgnoreCase);
+                if (etMenu && (text.Length == 0 || text.All(char.IsDigit)) && style.Hint.Length > 0 && !ButtonNumber.IsMatch(style.Title))
+                    text = style.Hint[..Math.Min(18, style.Hint.Length)].TrimEnd();
+                int width = etMenu ? Math.Max(1, styles.Where(other => other.Y == style.Y && other.X > style.X)
+                    .Select(other => other.X - style.X - 2).Prepend(88).Min()) : 0;
                 config.Append($"\r\n\r\n[Button{slot}]\r\nName={name}\r\nShow=False\r\nText={text}\r\nHint={style.Hint}")
                     .Append($"\r\nLibrary={style.Library}\r\nImage={style.Image}\r\nHoverImage={style.Hover}\r\nPressImage={style.Press}")
                     .Append($"\r\nX={style.X}\r\nY={style.Y}\r\nPage={_buttonPages[style.Id]}");
+                if (etMenu) config.Append($"\r\nWidth={width}");
             }
         }
         if (_buttonNames.Count > 0) _result.Output[MenuFile] = config + "\r\n";
@@ -226,7 +233,8 @@ public sealed partial class ScriptConverter
     private void ResetMenu(Action<string, List<string>, bool> add)
     {
         if (_buttonNames.Count == 0) return;
-        var lines = _buttonNames.Values.Select(n => $"RESETMAINBUTTON {n}").ToList();
-        add("[@EnterMap]", ["#ACT", .. lines], true);
+        var lines = _buttonNames.Where(pair => !pair.Key.Library.Equals(EtMenuLibrary, StringComparison.OrdinalIgnoreCase))
+            .Select(pair => $"RESETMAINBUTTON {pair.Value}").ToList();
+        if (lines.Count > 0) add("[@EnterMap]", ["#ACT", .. lines], true);
     }
 }
