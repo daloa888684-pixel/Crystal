@@ -22,6 +22,10 @@ internal static class EquipmentSyntaxTests
         Check(et, "CHECKITEMADDVALUE -1 12 = 2", null, true, "项链");
         Check(et, "CHANGEITEMADDVALUE 2 2 + 1", null, false);
         Check(legacy, "CHECKITEMADDVALUE 3 1 > 4", null, true);
+        Check(et, "SETSHOWITEMMSG 0", "; SETSHOWITEMMSG 0（缺少指定穿戴物时默认不弹窗）", false);
+        Check(et, "SETSHOWITEMMSG 1", null, false);
+        Check(et, "SETSHOWITEMMSG 0 1", null, false);
+        Check(legacy, "SETSHOWITEMMSG 0", null, false);
 
         void Check(Rewriter rewriter, string original, string? wanted, bool condition, string? boxType = null)
         {

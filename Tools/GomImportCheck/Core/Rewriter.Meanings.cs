@@ -182,6 +182,9 @@ public sealed partial class Rewriter
         var custom = rules["CHANGECUSTOMITEMABIL"];
         rules["CHANGECUSTOMITEMABIL"] = (p, line) => p is [_, _, "2", ..] ? new([$"; {line}（引擎按行号排，不能另外指定位置）"], "自定义属性的显示位置改不了，引擎按行号排", true) : custom(p, line);
         rules["TAKEONITEM"] = Wear;
+        rules["SETSHOWITEMMSG"] = (p, _) => _etItemAttributes && p is ["0"]
+            ? new(["; SETSHOWITEMMSG 0（缺少指定穿戴物时默认不弹窗）"], "原命令关闭缺装备弹窗，保留服务端脚本诊断")
+            : null;
         var place = rules["GETUSERITEMNAME"];
         rules["GETUSERITEMNAME"] = (p, line) =>
         {
