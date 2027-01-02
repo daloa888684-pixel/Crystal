@@ -67,6 +67,17 @@ internal static class MapQuestTests
         Test("引擎复读合成页", !result.LoadProblems.Except(before.LoadProblems).Any() && Global(result).Contains("SET [701]") &&
             Global(result).Contains("SET [702]") && Global(result).Contains("<$MONMAP>"), string.Join("；", result.LoadProblems));
         Test("原表没有改写", File.ReadAllText(Path.Combine(envir, table), Samples.Gbk) == rules);
+        Put("MapQuest_def/限时掉落.txt", "[@main]\n#ACT\nTHROWITEM 0 23 26 3 样例药 2|60\n");
+        Put("MapQuest_def/限制拾取.txt", "[@main]\n#ACT\nTHROWITEM 0 23 26 3 样例药 2|0 0 0\n");
+        Put("MapQuest_def/立即掉落.txt", "[@main]\n#ACT\nTHROWITEM 0 23 26 3 样例药 2|0 0 1\n");
+        Put(table, "0 [10] 0 * * 限时掉落\n0 [11] 0 * * 限制拾取\n0 [12] 0 * * 立即掉落\n");
+        var etDrops = Scanner.Scan(version, etItemAttributes: true);
+        var dropRows = etDrops.Findings.Where(f => f.File == table).ToArray();
+        Test("ET 计时和限制拾取的任务保守停用", dropRows.Length == 3 &&
+            dropRows.Take(2).All(f => f.Outcome == Outcome.No && f.Note.Contains("拾取规则")) &&
+            dropRows[2].Outcome == Outcome.Auto && !Global(etDrops).Contains("CHECK [10]") &&
+            !Global(etDrops).Contains("CHECK [11]") && Global(etDrops).Contains("CHECK [12]"));
+        Put(table, rules);
         string target = ImportSamples.Server(Path.Combine(work, "任务底板"));
         string maps = File.ReadAllText(Path.Combine(envir, "MapInfo.txt"), Samples.Gbk);
         Put("MapInfo.txt", maps.Replace("NORECONNECT(N0)", "NORECONNECT(N0) NODROPUSEITEMS")
