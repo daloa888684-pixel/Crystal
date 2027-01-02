@@ -39,9 +39,9 @@ public sealed partial class ScriptConverter
             }
 
             string stem = script.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ? script[..^4] : script;
-            if (!Simple(id) || mob != "*" && !Simple(mob) || !Simple(stem))
+            if (!Simple(id) || mob != "*" && !MonsterName(mob) || !TaskFileName(stem))
             {
-                Reject("地图号、怪物名、任务文件名只认文字、数字、下划线和短横线，不能带路径");
+                Reject("地图号只能用文字、数字、下划线或短横线。怪物名与任务文件可用【】和间隔号，文件名可有单个分隔点，不能带路径");
                 continue;
             }
             if (!_maps.TryGetValue(id, out string? map))
@@ -112,5 +112,7 @@ public sealed partial class ScriptConverter
         foreach (var (label, lines) in events) add(label, lines, true);
 
         static bool Simple(string name) => Regex.IsMatch(name, @"^[\p{L}\p{Nd}_-]+$");
+        static bool MonsterName(string name) => Regex.IsMatch(name, @"^[\p{L}\p{Nd}_【】·-]+$");
+        static bool TaskFileName(string name) => Regex.IsMatch(name, @"^[\p{L}\p{Nd}_【】·-]+(?:\.[\p{L}\p{Nd}_【】·-]+)*$");
     }
 }
