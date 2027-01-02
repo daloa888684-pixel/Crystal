@@ -14,6 +14,7 @@ internal sealed class EightBoxProfile : FixtureProfile
         for (int who = 1; who <= 3; who++)
         {
             var p = Role(world, who, false, 40);
+            if (who == 2) p.Equipment[(int)EquipmentSlot.Weapon] = world.CreateFreshItem(bar);
             for (int slot = 0; slot < p.Inventory.Length; slot++)
                 p.Inventory[slot] = world.CreateFreshItem(bar);
         }
@@ -33,7 +34,12 @@ internal sealed class EightBoxProfile : FixtureProfile
             <六格/@Six> <七格/@Seven> <八格/@Eight> <老写法/@Tags> <门槛/@Gate> <标签门槛/@TagGate>
             <确认/@Take> <奖励错/@Broken> <重复扣/@Twice> <拒绝/@Fail> <错数量/@Short> <老扣法/@Del>
             <按名/@Named> <关联/@Linked> <费用/@Fee>
-            <洗炼/@Roll> <核对/@HighRoll> <读数/@Stored>
+            <洗炼/@Roll> <核对/@HighRoll> <读数/@Stored> <穿戴位/@Worn>
+            [@Worn]
+            #ACT
+            TAKEGOLD 3
+            SETNEWITEMVALUE <$STR(T34)> 7 = 4
+            LOCALMESSAGE "QA-WORN" System
             [@HighRoll]
             #ACT
             SETUPGRADEITEM 0
@@ -52,7 +58,7 @@ internal sealed class EightBoxProfile : FixtureProfile
             DELBOXITEM 1 1
             MOVR N25 2 89
             INC N25 2
-            SETNEWITEMVALUE -1 7 = <$STR(N25)>
+            SETNEWITEMVALUE <$STR(T33)> 7 = <$STR(N25)>
             UPDATEBOXITEM 0
             LOCALMESSAGE "QA-ITEM-<$STR(N25)>" System
             [@Six]
@@ -63,6 +69,8 @@ internal sealed class EightBoxProfile : FixtureProfile
             OPENMULTIITEMBOX 7
             [@Eight]
             #ACT
+            MOV T33 -1
+            MOV T34 武器
             OPENMULTIITEMBOX 8
             [@Gate]
             #ACT
@@ -181,6 +189,17 @@ internal static partial class Scenarios
             rolled = bot.Bag[ids[0]].AddedStats[Stat.HPRatePercent];
             Check.That(rolled is >= 4 and <= 91 && msg.Message == $"QA-ITEM-{rolled}", $"洗炼读数不符，收到 {msg.Message}，装备 {ids[0]} 生命百分比 {rolled}，金币 {before} 到 {bot.Gold}");
             Verify(bot);
+        }
+        using (var wearer = await Join(2, port, false, token, uiVersion: C.ClientVersion.EightItemBoxVersion, multiItemBox: true))
+        {
+            var original = wearer.InitialEquipment[(int)EquipmentSlot.Weapon]!.UniqueID;
+            var bag = wearer.Bag.Keys.Order().ToArray();
+            uint gold = wearer.Gold;
+            await OpenBoxTest(wearer, "@Eight", 8, token);
+            await ClickBoxTest(wearer, "@Worn", token);
+            await wearer.Expect<S.Chat>(token, c => c.Message == "QA-WORN");
+            await wearer.Expect<S.RefreshItem>(token, p => p.Item.UniqueID == original && p.Item.AddedStats[Stat.HPRatePercent] == 4);
+            Check.That(wearer.Gold == gold - 3 && wearer.Bag.Keys.Order().SequenceEqual(bag), "变量选中身上装备时应正常结算");
         }
         await lab.Stop();
         await lab.Start(port, token, "resume-node");

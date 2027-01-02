@@ -8,6 +8,13 @@ public partial class NPCSegment
     // 标签框本来在发对话时才开。载入时分开记录两支，先拦不支持的客户端，不能等扣完再看。
     internal int SayBoxSlots, ElseBoxSlots;
 
+    private static bool MayReferToWashBox(string position)
+    {
+        string spec = position.Trim().Trim('"');
+        return ItemBoxSystem.IsBoxSlot(spec) || spec.IndexOfAny(['<', '$', '%']) >= 0 ||
+            ScriptVars.TryParseTarget(spec, out _) || IsEtTemporaryVar(spec);
+    }
+
     private bool BoxActionsReady(PlayerObject player, IList<NPCActions> acts, out Dictionary<NPCActions, long> wash)
     {
         wash = null;
@@ -28,7 +35,7 @@ public partial class NPCSegment
                 if (p[0] == "OPENMULTI" && int.TryParse(p[1], out int opened)) size = Math.Max(size, opened);
                 if (p.Count > 1 && ItemBoxSystem.TryGetBoxSlot(p[1], out int slot)) size = Math.Max(size, slot + 1);
                 costs |= p[0] == "TAKE";
-                upgrade |= p[0] == "INVALIDUPGRADE" || p[0] == "SETNEWITEMVALUE" && ItemBoxSystem.IsBoxSlot(p[1]);
+                upgrade |= p[0] == "INVALIDUPGRADE" || p[0] == "SETNEWITEMVALUE" && MayReferToWashBox(p[1]);
             }
             else if (act.Type == ActionType.ClassicGom)
             {
@@ -119,6 +126,7 @@ public partial class NPCSegment
             {
                 // 收料参数依赖本段刚写的变量时，不能拿执行前的旧值当成实际数量。
                 case ActionType.ClassicGom or ActionType.ClassicGomWorld when paidUpgrade && raw is ["MOV" or "INC" or "DEC", _, ..]:
+                case ActionType.ScriptLang when paidUpgrade && raw is ["MOVR", _, _, ..]:
                 case ActionType.Mov or ActionType.Calc or ActionType.ScriptVar:
                     string target = act.Type is ActionType.Mov or ActionType.Calc ? raw[0].TrimStart('%') : raw[1];
                     if (SLTarget(player, target, out var write))
@@ -128,7 +136,7 @@ public partial class NPCSegment
                 case ActionType.InvalidCost: return "强化收取参数有误";
                 case ActionType.ItemBox when paidUpgrade && raw[0] == "INVALIDUPGRADE":
                     return "SETNEWITEMVALUE 洗炼命令参数不完整或操作符有误";
-                case ActionType.ItemBox when paidUpgrade && raw[0] == "SETNEWITEMVALUE" && ItemBoxSystem.IsBoxSlot(raw[1]):
+                case ActionType.ItemBox when paidUpgrade && raw[0] == "SETNEWITEMVALUE" && MayReferToWashBox(raw[1]):
                     break;
                 case ActionType.ClassicGom when paidUpgrade && raw[0] is "LINKGIVEITEM" or "LINKBAGITEM" or "BAGITEMINTOBOX":
                     return "请先放好装备，再单独确认洗炼";
@@ -153,6 +161,8 @@ public partial class NPCSegment
                 default: return null;
             }
 
+            if (act.Type == ActionType.ItemBox && unknownWrite && IsEtTemporaryVar(raw[1].Trim().Trim('"')))
+                return "不能在改写位置变量后预先确认洗炼装备";
             var p = new List<string>(raw.Count);
             foreach (string arg in raw)
             {
@@ -174,10 +184,15 @@ public partial class NPCSegment
 
             if (act.Type == ActionType.ItemBox)
             {
-                string error = ReadElementChange(player, p, out string position, out _, out int washAmount);
+                // 和执行阶段一样，已经替换的值不能再当成另一个变量名。
+                using var filled = new ScriptVars.FilledScope(raw, p);
+                string position = EtElementSlot(player, p[1]);
+                if (position == null) return "洗炼格号或装备位置有误";
+                if (!ItemBoxSystem.TryGetBoxSlot(position, out int boxSlot)) return null;
+
+                string error = ReadElementChange(player, p, out _, out _, out int washAmount);
                 if (error != null) return error;
                 if (wash != null && p[4] != raw[4]) wash[act] = washAmount;
-                if (!ItemBoxSystem.TryGetBoxSlot(position, out int boxSlot)) return "洗炼格号有误";
                 var target = boxSlot == 0 && hasLink ? linked : InBox(boxSlot);
                 if (!CanChangeEtUpgradeCount(player, target) || !PlayerObject.CanUseAsMaterial(target) ||
                     PlayerObject.PastExpiry(target) || Left(target) <= 0 ||
