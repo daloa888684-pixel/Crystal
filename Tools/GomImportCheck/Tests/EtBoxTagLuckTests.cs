@@ -77,6 +77,7 @@ internal static class EtBoxTagLuckTests
         const string feedback = "\n#ACT\nMESSAGEBOX 条件成立\nBREAK";
         Space("单独的全角空格保留原否定条件", pickup + "\u3000" + feedback, true);
         Space("普通行尾空格不作为实参", pickup + "  " + feedback, false);
+        Space("带奖励的原拾取页仍停用", pickup + "\u3000\n#ACT\nGAMEPOINT + 10\nBREAK", true, stop: true);
 
         void Inspect(string title, string text, bool et, bool convert)
         {
@@ -98,12 +99,14 @@ internal static class EtBoxTagLuckTests
                 : result.Outcome == Outcome.No, result.Note);
         }
 
-        void Space(string title, string text, bool convert)
+        void Space(string title, string text, bool convert, bool stop = false)
         {
             File.WriteAllText(file, text, Samples.Gbk);
-            var result = Scanner.Scan(root, etItemAttributes: true).Findings.Single(row => row.Name == "CHECKCONTAINSTEXT");
+            var scan = Scanner.Scan(root, etItemAttributes: true);
+            var result = scan.Findings.Single(row => row.Name == "CHECKCONTAINSTEXT");
             check(title, convert
-                ? result.Outcome == Outcome.Auto && result.After == "NOT CHECKCONTAINSTEXT <$G_CURRTEMNAME> \"\u3000\""
+                ? result.Outcome == Outcome.Auto && result.After == "NOT CHECKCONTAINSTEXT <$G_CURRTEMNAME> \"\u3000\"" &&
+                    scan.Stopped.Any(page => page.Page == "[@Main]") == stop
                 : result.Outcome == Outcome.No, result.Note);
         }
     }

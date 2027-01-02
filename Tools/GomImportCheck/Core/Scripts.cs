@@ -719,10 +719,13 @@ public sealed partial class ScriptConverter
                 output.AddRange(folded.Lines);
                 return;
             }
+            var pickupNameCheck = check && !robot && !doc.Converted && _rewriter.UsesEtItemAttributes
+                ? EtPickupNameSpaceCheck(doc.File.Lines[number - 1], line) : null;
+            if (pickupNameCheck != null && (HasStakes(page) || LeadsToGift(Key(doc, page))))
+                Halt(number, line, "全角空格条件已转换；原拾取奖励仍需核对入账和重复领取", whole: true);
             var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
                 ?? (check && luckSlot.HasValue ? EtLuckCheck(line, luckSlot.Value) : null)
-                ?? (check && !robot && !doc.Converted && _rewriter.UsesEtItemAttributes
-                    ? EtPickupNameSpaceCheck(doc.File.Lines[number - 1], line) : null)
+                ?? pickupNameCheck
                 ?? (section == Section.Act && !robot ? FreeEtThirdStoragePage(doc, page, number, line) : null)
                 ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
