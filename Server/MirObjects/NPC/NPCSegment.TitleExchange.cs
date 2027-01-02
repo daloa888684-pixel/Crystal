@@ -130,14 +130,18 @@ public partial class NPCSegment
             if (text == null)
             {
                 if (scroll) return Refuse(act, "称号卷需要明确的称号名称或编号");
+                if (GivesTitle(act) && RebirthTitleConfig.Titles.Values.Any(title => title.TitleFreeOnly))
+                    return Refuse(act, "当前有仅能免费授予的称号，收费分支须明确晋升目标");
                 if (GivesTitle(act) && p.Count == 3) return Refuse(act, "佩戴新称号前必须确认称号名称或编号");
                 Dynamic(act, "称号名称或编号");
                 continue;
             }
             if (act.Type == ActionType.WearExtraLook && text == "0") continue;
             short index = PlayerObject.ResolveLook(0, text);
-            if (index <= 0 || !RebirthTitleConfig.GetList(0).ContainsKey(index))
+            if (index <= 0 || !RebirthTitleConfig.GetList(0).TryGetValue(index, out var title))
                 return Refuse(act, $"找不到称号「{text}」，请核对称号表及编号");
+            if (GivesTitle(act) && title.TitleFreeOnly)
+                return Refuse(act, $"称号「{text}」还在核对，只能从免费分支授予");
             owned ??= new(player.Extra.Owned(0));
             if (GivesTitle(act))
             {

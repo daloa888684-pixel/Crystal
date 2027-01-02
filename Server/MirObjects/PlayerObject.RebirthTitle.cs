@@ -162,6 +162,7 @@ namespace Server.MirObjects
 
         public short ExtraTitleIndex => RebirthTitleConfig.TitleShowOverHead ? (GetActiveLook(0)?.Index ?? 0) : (short)0;
         public string ExtraTitleName => RebirthTitleConfig.TitleShowOverHead ? (GetActiveLook(0)?.Name ?? string.Empty) : string.Empty;
+        private string ExtraVisibleTitleName => GetActiveLook(0)?.TitleHideOverheadName == true ? string.Empty : ExtraTitleName;
         public Color ExtraTitleColour => GetActiveLook(0)?.Colour ?? Color.White;
 
         private S.ObjectExtraUpdate GetExtraUpdate()
@@ -172,7 +173,7 @@ namespace Server.MirObjects
                 ObjectID = ObjectID,
                 RebirthLevel = MapParameters.FreeForAll(CurrentMap) ? (byte)0 : ExtraRebirthTag,
                 TitleIndex = hidden ? (short)0 : ExtraTitleIndex,
-                TitleName = hidden ? string.Empty : ExtraTitleName,
+                TitleName = hidden ? string.Empty : ExtraVisibleTitleName,
                 TitleColour = ExtraTitleColour,
                 RankName = RankNameForDisplay(hidden),
             };
