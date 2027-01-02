@@ -118,3 +118,5 @@ M.DELMONHP 5 2 0 3 0 1
 | `CHECKKILLSLAVE` | 写在 `[@_KillMob]` 里：这只是宝宝打死的 |
 
 另外，`MOV <$STR(S1)> 值`、`INC <$STR(U1)> 5` 这种带壳的写法也认了，和 `MOV S1 值` 一样。
+
+使用 `M.CHECKNAMELIST ..\QuestDiary\样例名单.txt` 可检查当前受击怪物的数据库名。名字按行完整匹配，名字相似、附不同编号、玩家和召唤物均不替代名单中的怪物。
