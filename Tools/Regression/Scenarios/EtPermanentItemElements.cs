@@ -43,6 +43,7 @@ internal static partial class Scenarios
             await second.Expect<S.ItemBox>(token, packet => packet.Mode == 2 && packet.UniqueID == spareSword);
             await second.Expect<S.RefreshItem>(token, packet => packet.Item.UniqueID == spareSword && packet.Item.AddedStats[Stat.HPRatePercent] == 4);
             await Reply(second, "BOX");
+            await Reply(second, "BOX-VALUES:3:2:9:0");
         }
 
         await lab.Stop();

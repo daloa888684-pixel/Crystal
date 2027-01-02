@@ -413,6 +413,7 @@ public sealed partial class ScriptConverter
         var section = Section.Say;
         string? boxType = null;
         int? luckSlot = _rewriter.UsesEtItemAttributes ? LuckBoxFromEntrance(doc, page) : null;
+        var emptyRank = RankEmptySuffixes(page);
         bool robot = doc.Kind == ScriptKind.Robot, broke = false;
         // 要按坐标排的页，先整页排好
         var plan = Plan(doc, page);
@@ -664,6 +665,14 @@ public sealed partial class ScriptConverter
                 return;
             }
             line = FixLinks(line);
+            if (!check && !robot && emptyRank.TryGetValue(number, out var rank) &&
+                _rewriter.Line(Constant(rank), false) is { Outcome: not Outcome.No } folded)
+            {
+                Report("命令", folded.Name, Outcome.Auto, doc.Name, number, line, string.Join(" ⏎ ", folded.Lines),
+                    "去掉本页入口明确清空且未再写入的文字尾部，公开格式仍用原有的变量限制");
+                output.AddRange(folded.Lines);
+                return;
+            }
             var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
                 ?? (check && luckSlot.HasValue ? EtLuckCheck(line, luckSlot.Value) : null)
                 ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);

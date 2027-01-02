@@ -216,9 +216,23 @@ public partial class NPCSegment
 
     private static string ReplaceClassicGomBox(PlayerObject player, string text) => ClassicGomBoxToken.Replace(text, match =>
     {
-        if (!ClassicGomItemFields.TryGetValue(match.Groups[2].Value, out var read)) return match.Value;
-        var item = player == null ? null : ItemBoxSystem.GetBoxItem(player, int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture));
-        return item != null ? read(item) : ClassicGomTextFields.Contains(match.Groups[2].Value) ? string.Empty : "0";
+        string field = match.Groups[2].Value;
+        if (ClassicGomItemFields.TryGetValue(field, out var read))
+        {
+            var entry = player == null ? null : ItemBoxSystem.GetBoxItem(player, int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture));
+            return entry != null ? read(entry) : ClassicGomTextFields.Contains(field) ? string.Empty : "0";
+        }
+
+        // VALUE 从 1 开始，和 SETNEWITEMVALUE 的 0 起算编号不同。
+        if (!field.StartsWith("VALUE", StringComparison.OrdinalIgnoreCase) ||
+            !int.TryParse(field.AsSpan(5), NumberStyles.None, CultureInfo.InvariantCulture, out int index) ||
+            index is < 1 or > 36)
+            return match.Value;
+
+        Stat stat = EtElementCatalog.Resolve(index - 1);
+        if (stat == Stat.Unknown) return match.Value;
+        var boxItem = player == null ? null : ItemBoxSystem.GetBoxItem(player, int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture));
+        return ClassicGomDigits(boxItem?.GetTotal(stat) ?? 0);
     });
 
     #endregion

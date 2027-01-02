@@ -103,6 +103,22 @@ internal static class TitleDisplayTests
             #ACT
             GAMEGOLD - 43
             CONFERTITLE
+            [@清空后显示]
+            #IF
+            #ACT
+            MOV S99
+            MOV S18 2
+            DIV M18 100
+            #IF
+            CHECKLEVELEX > 0
+            #ACT
+            SETRANKLEVELNAME %s\样例排行\<$STR(U20)>\<$STR(S99)>
+            [@重写后显示]
+            #IF
+            #ACT
+            MOV S99
+            MOV S99 私有内容
+            SETRANKLEVELNAME %s\样例排行\<$STR(S99)>
             [@多参数]
             #ACT
             GAMEGOLD - 44
@@ -169,6 +185,8 @@ internal static class TitleDisplayTests
             string.Join("、", scan.Stopped.Select(p => p.Page + p.Why)));
         Verify("有旧称号才能扣费晋升", !Stops("晋升") && Runs(npc, "CHECKTITLE 11") &&
             Runs(npc, "CONFERTITLE 12") && Runs(npc, "DELTITLE 11") && Runs(npc, "TAKECREDIT 7") && Runs(npc, "SETICON 2 -1"));
+        Verify("只去掉默认清空的排行后缀", Runs(npc, @"SETRANKLEVELNAME %s\样例排行\<$STR(U20)>") &&
+            npc.Split('\n').Count(line => line.TrimStart().StartsWith("SETRANKLEVELNAME %s\\样例排行", StringComparison.Ordinal)) == 1);
         Verify("文字不明仍转生并调用重算", !Stops("转生") && !Stops("重算") && Runs(npc, "TAKE 样例铁 2") &&
             Runs(npc, "TAKECREDIT 5") && Runs(npc, "RENEWLEVEL <$STR(U9999)> 0 0"));
         Verify("按编号换戴", all.Contains("[@_TitleOn(11)]") && all.Contains("[@_TitleOff(11)]") &&
