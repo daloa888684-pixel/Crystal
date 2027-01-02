@@ -809,6 +809,7 @@ namespace Server
             Server.MirEnvir.CurrencySystem.Load(); //装备栏扩展（claude/extra-equip）
             Server.MirEnvir.DungeonSystem.Load(); //副本计时结算（feature-dungeon）
             Server.MirEnvir.ItemBoxSystem.Load(); //物品附加属性 + 物品框（claude/item-attr）
+            Server.MirEnvir.WarriorLineSkills.Load();
             Server.MirEnvir.PlayerAttrSystem.Load(); //自定义BUFF配置 CustomBuffs.ini（claude/player-attr-buff）
             Server.MirEnvir.GomAdminRates.Load(); //管人和倍率配置 GomAdminRates.ini（claude/gom-admin-rates）
             Server.MirEnvir.ScriptTriggers.LoadInterceptConfig(); //拦截触发点（claude/script-triggers）

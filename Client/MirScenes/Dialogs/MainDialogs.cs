@@ -120,7 +120,7 @@ namespace Client.MirScenes.Dialogs
                 Sound = SoundList.ButtonA,
                 Hint = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.SkillsKey), CMain.InputKeys.GetKey(KeybindOptions.Skills))
             };
-            SkillButton.Click += (o, e) =>
+            EventHandler assignMagicKey = (o, e) =>
             {
                 if (GameScene.Scene.CharacterDialog.Visible && GameScene.Scene.CharacterDialog.SkillPage.Visible)
                     GameScene.Scene.CharacterDialog.Hide();
@@ -1826,7 +1826,7 @@ namespace Client.MirScenes.Dialogs
 
                     //string key = m.Key > 8 ? string.Format("CTRL F{0}", i) : string.Format("F{0}", m.Key);
 
-                    Cells[i - 1].Index = magic.Icon * 2;
+                    Cells[i - 1].Index = magic.IconImageIndex;
                     Cells[i - 1].Hint = GameLanguage.ClientTextMap.GetLocalization((ClientTextKeys.SkillMpCooldownKey), magic.Name,
                         (magic.BaseCost + (magic.LevelCost * magic.Level)), Functions.PrintTimeSpanFromMilliSeconds(magic.Delay), key);
                     string remark = SkillDescriptions.Get(magic.Spell);
@@ -3484,7 +3484,7 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(36, 0),
                 Sound = SoundList.ButtonA,
             };
-            SkillButton.Click += (o, e) =>
+            EventHandler assignMagicKey = (o, e) =>
             {
                 if (HeroMagic)
                 {
@@ -3528,6 +3528,8 @@ namespace Client.MirScenes.Dialogs
                 }
             };
 
+            SkillButton.Click += assignMagicKey;
+
             LevelImage = new MirImageControl
             {
                 SkinPanel = skillPanel,
@@ -3563,6 +3565,8 @@ namespace Client.MirScenes.Dialogs
                 Location = new Point(109, 2),
                 NotControl = true,
             };
+
+            NameLabel.Click += assignMagicKey;
 
             ExpLabel = new MirLabel
             {
@@ -3972,8 +3976,10 @@ namespace Client.MirScenes.Dialogs
             }
 
 
-            SkillButton.Index = Magic.Icon * 2;
-            SkillButton.PressedIndex = Magic.Icon * 2 + 1;
+            SkillButton.Index = Magic.IconImageIndex;
+            SkillButton.PressedIndex = Magic.IconImageIndex < 0 ? -1 : Magic.IconImageIndex + 1;
+            NameLabel.NotControl = Magic.Icon != ClientMagic.NoIcon;
+            NameLabel.Hint = Magic.Icon == ClientMagic.NoIcon ? Magic.Name : string.Empty;
 
             SetDelay();
         }
@@ -4031,7 +4037,7 @@ namespace Client.MirScenes.Dialogs
             MagicImage = new MirImageControl
             {
                 Location = new Point(16, 16),
-                Index = magic.Icon * 2,
+                Index = magic.IconImageIndex,
                 Library = Libraries.MagIcon2,
                 Parent = this,
             };

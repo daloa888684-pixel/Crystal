@@ -1,7 +1,10 @@
-﻿using System.Drawing;
+using System.Drawing;
 
 public class ClientMagic
 {
+    public const byte NoIcon = byte.MaxValue;
+    public int IconImageIndex => Icon == NoIcon ? -1 : Icon * 2;
+
     public string Name;
     public Spell Spell;
     public byte BaseCost, LevelCost, Icon;
