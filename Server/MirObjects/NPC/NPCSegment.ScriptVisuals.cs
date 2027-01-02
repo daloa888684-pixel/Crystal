@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text.RegularExpressions;
 using Server.MirEnvir;
 using S = ServerPackets;
 
@@ -6,6 +7,9 @@ namespace Server.MirObjects
 {
     public partial class NPCSegment
     {
+        private const int VisualHealthLimit = 1_000_000;
+        private const string VisualHealthFormat = "应写 + - = 其中一个，空一格，再写 0 至 1000000 的整数";
+
         private static bool ParseVisualAct(List<NPCActions> actions, string[] parts)
         {
             string name = parts[0].ToUpperInvariant();
@@ -37,9 +41,16 @@ namespace Server.MirObjects
                 case "SETSHADOWSHOW":
                 case "SETBODYCOLOR":
                 case "H.SETBODYCOLOR":
+                    actions.Add(new NPCActions(ActionType.ScriptVisual, parts));
+                    return true;
                 case "HUMANHP":
                 case "M.HUMANHP":
-                    actions.Add(new NPCActions(ActionType.ScriptVisual, parts));
+                    if (parts.Length < 3 || parts[1] is not ("+" or "-" or "=") ||
+                        Regex.IsMatch(parts[2], @"^[+-]?\d+(?:\.\d+)?$") &&
+                        (!int.TryParse(parts[2], out int literal) || literal is < 0 or > VisualHealthLimit))
+                        ScriptPoint.Reject(VisualHealthFormat);
+                    else
+                        actions.Add(new NPCActions(ActionType.ScriptVisual, parts));
                     return true;
                 default:
                     return false;
@@ -244,9 +255,9 @@ namespace Server.MirObjects
 
         private static void ApplyVisualHealth(MapObject target, PlayerObject source, List<string> args)
         {
-            if (args.Count < 3 || args[1] is not ("+" or "-" or "=") || !Number(args, 2, 0, 1_000_000, out int value))
+            if (args.Count < 3 || args[1] is not ("+" or "-" or "=") || !Number(args, 2, 0, VisualHealthLimit, out int value))
             {
-                ScriptPoint.Reject("应写 + - = 其中一个，空一格，再写 0 至 1000000 的数");
+                ScriptPoint.Reject(VisualHealthFormat);
                 return;
             }
             if (target == null || target.Dead) return;

@@ -127,6 +127,21 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--血量点数自检"])
+    {
+        using var engine = new Engine();
+        var rewrite = new Rewriter(engine, []);
+        foreach (string line in new[] { "M.HUMANHP - 1000000", "M.HUMANHP - <$STR(U1)>", "HUMANHP = 500" })
+            Check(line, rewrite.Line(line, false).Outcome != Outcome.No);
+        foreach (string line in new[] { "M.HUMANHP - 1000001", "M.HUMANHP - 99999999999999", "M.HUMANHP - -5",
+            "M.HUMANHP - 1.5", "M.HUMANHP +" })
+        {
+            var result = rewrite.Line(line, false);
+            Check(line, result.Outcome == Outcome.No && result.Note.Contains("0 至 1000000"), result.Note);
+        }
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--旧装备语法自检"]) { EquipmentSyntaxTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--旧装备试走"]) { await EquipmentSyntaxTests.Play(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--一键自检"]) { await QuickTrialTests.Run(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
