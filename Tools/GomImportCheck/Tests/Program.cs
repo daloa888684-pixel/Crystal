@@ -131,6 +131,12 @@ try
         return failed;
     }
     if (args is ["--发奖试走"]) { await SafetyTests.PlayGrants(work, self, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--泡点奖池自检"])
+    {
+        EtPointPoolTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--发奖自检"]) { SafetyTests.Grants(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--技能升重自检"])
     {
@@ -231,6 +237,7 @@ try
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);
     SafetyTests.Grants(work, Check);
+    EtPointPoolTests.Run(work, Check);
     SafetyTests.SkillRanks(work, Check);
     await SafetyTests.PlayGrants(work, self, Check);
     RepairScrollTests.Run(work, Check);
