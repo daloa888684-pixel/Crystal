@@ -349,6 +349,7 @@ public sealed partial class Rewriter
             rules[from] = (p, line) => new([to + line[from.Length..]], note, confirm);
 
         rules["GETLISTSTRING"] = (p, _) => ListStringOutputs(p);
+        rules["CALCVAR"] = (p, _) => ClearNamedGlobalText(p);
         rules["SETICON"] = (p, _) =>
         {
             if (!HeadIconCommand.TryRead(p, index => _pictures?.LibraryRow(index) ?? "", false, out var icon, out string why))

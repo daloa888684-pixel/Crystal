@@ -175,11 +175,29 @@ public sealed partial class ScriptConverter
     private string Constant(string text) => _constants.Count == 0 || !text.Contains("($") ? text :
         Regex.Replace(text, @"\((\$[^()\s]+)\)", m => _constants.GetValueOrDefault(m.Groups[1].Value, m.Value));
 
+    private IEnumerable<string> VariableDeclarations()
+    {
+        foreach (var page in _docs.Values.SelectMany(doc => doc.Pages))
+        {
+            bool inActions = false;
+            foreach (var (_, text) in page.Lines)
+            {
+                switch (First(TextFile.StripComment(text)).ToUpperInvariant())
+                {
+                    case "#ACT" or "#ELSEACT": inActions = true; break;
+                    case "#IF" or "#OR" or "#SAY" or "#ELSESAY": inActions = false; break;
+                    case "VAR" when inActions: yield return text; break;
+                }
+            }
+        }
+    }
+
     public void Convert(string? server = null)
     {
         // 输入框：引擎把玩家填的字放进同号的 S 变量
         foreach (var (_, text) in _docs.Values.SelectMany(d => d.Pages).SelectMany(p => p.Lines))
             foreach (Match m in Regex.Matches(text, @"@@InputString(\d+)", RegexOptions.IgnoreCase)) _rewriter.InputVariables.Add("S" + int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
+        _rewriter.ReadGlobalDeclarations(VariableDeclarations());
         _rewriter.Items = _result.Database.ItemNames;
         foreach (var doc in _docs.Values) ReadConstants(doc.Header.Select(l => l.Text).Concat(doc.Pages.SelectMany(p => p.Lines).Select(l => l.Text)));
         _rewriter.ReserveNames(_docs.Values.SelectMany(doc => doc.File.Lines).Concat(_constants.Values));
