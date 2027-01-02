@@ -59,6 +59,8 @@ namespace Server.MirObjects
         {
             switch (parts[0].ToUpperInvariant())
             {
+                case "GETHUMCUSTOMITEMVALUE":
+                    return ParseEquippedTooltipTotal(actions, parts);
                 case "SETCUSTOMITEMLINE":
                 case "GETCUSTOMITEMVALUE":
                 case "CLEARCUSTOMITEMVALUE":
@@ -75,10 +77,79 @@ namespace Server.MirObjects
             }
         }
 
+        private static bool ParseEquippedTooltipTotal(List<NPCActions> actions, string[] parts)
+        {
+            int next = 3;
+            string fixedTarget = ScriptLangTarget(parts, ref next);
+            string percentTarget = ScriptLangTarget(parts, ref next);
+            if (parts.Length < 5 || !TryTooltipTotalSelector(parts[1], parts[2], out _, out _, out _) ||
+                fixedTarget == null || percentTarget == null || next != parts.Length ||
+                string.Equals(fixedTarget, percentTarget, StringComparison.OrdinalIgnoreCase))
+            {
+                ScriptPoint.Reject("GETHUMCUSTOMITEMVALUE 要写属性行 -1 或 0–9、绑定号 0–17，以及两个不同的输出变量");
+                return true;
+            }
+
+            actions.Add(new NPCActions(ActionType.CustomItemTooltip, "GETHUMCUSTOMITEMVALUE", parts[1], parts[2],
+                fixedTarget, percentTarget));
+            return true;
+        }
+
+        private static bool TryTooltipTotalSelector(string rowToken, string bindingToken, out int row,
+            out Stat? binding, out byte unbound)
+        {
+            row = -2;
+            binding = null;
+            unbound = 0;
+            if (!int.TryParse(rowToken, NumberStyles.Integer, CultureInfo.InvariantCulture, out row) ||
+                row < -1 || row >= CustomItemTooltip.MaxLines ||
+                !int.TryParse(bindingToken, NumberStyles.None, CultureInfo.InvariantCulture, out int code) || code > 17)
+                return false;
+
+            unbound = ReadUnboundCode(bindingToken);
+            return ReadTooltipBinding(code.ToString(CultureInfo.InvariantCulture), out binding);
+        }
+
+        private void ReadEquippedTooltipTotal(PlayerObject player, IList<string> args)
+        {
+            if (args.Count != 5 || !TryTooltipTotalSelector(args[1], args[2], out int row, out Stat? binding, out byte unbound) ||
+                !SLTarget(player, args[3], out var fixedTarget) || fixedTarget.IsString ||
+                !SLTarget(player, args[4], out var percentTarget) || percentTarget.IsString ||
+                fixedTarget.Scope == percentTarget.Scope &&
+                string.Equals(fixedTarget.Key, percentTarget.Key, StringComparison.OrdinalIgnoreCase))
+            {
+                ScriptPoint.Reject("GETHUMCUSTOMITEMVALUE 只能写进两个不同的数字变量");
+                return;
+            }
+
+            long fixedTotal = 0, percentTotal = 0;
+            for (int position = 0; position < player.Info.Equipment.Length; position++)
+            {
+                if (BagSlotTable.IsBagIndex(position)) continue;
+                var tooltip = ItemTooltipStore.Find(player.Info.Equipment[position]);
+                if (tooltip == null) continue;
+
+                foreach (var line in tooltip.Lines)
+                {
+                    if ((row >= 0 && row != line.Slot) || line.Binding != binding ||
+                        (binding == null && line.UnboundCode != unbound)) continue;
+                    if (line.Percent) percentTotal += line.Value;
+                    else fixedTotal += line.Value;
+                }
+            }
+            SetEtQueryNumber(player, args[3], fixedTotal);
+            SetEtQueryNumber(player, args[4], percentTotal);
+        }
+
         private void RunCustomTooltipAct(PlayerObject player, List<string> args)
         {
             if (args.Count < 2) return;
             string command = args[0].ToUpperInvariant();
+            if (command == "GETHUMCUSTOMITEMVALUE")
+            {
+                ReadEquippedTooltipTotal(player, args);
+                return;
+            }
             UserItem item = ItemBoxSystem.GetItem(player, args[1], out bool equipped);
             if (item?.Info == null || item.UniqueID == 0 || item.Count != 1 ||
                 !ItemBoxSystem.IsEquipment(item.Info.Type)) return;
