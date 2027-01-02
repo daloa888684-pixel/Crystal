@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Server.MirEnvir;
 
 namespace GomImportCheck;
 
@@ -58,6 +59,12 @@ public static class Scanner
         scripts.CheckNpcLinks();
         if (readOnly) result.Checks.Inspect(result);
         result.Pitfalls = Pitfalls.Find(result);
+        foreach (var script in Envir.Main.Scripts.Values.OrderBy(script => script.FileName, StringComparer.Ordinal))
+        {
+            string file = $"NPCs/{script.FileName.Replace('\\', '/')}.txt";
+            if (result.Output.ContainsKey("Envir/" + file))
+                result.Pitfalls.AddRange(Pitfalls.InputCallbacks(file, script.NPCPages));
+        }
         if (result.ScriptFiles == 0 && result.Encrypted.Count == 0) result.Warnings.Add("Market_Def、QuestDiary 这些文件夹里没有读到脚本，确认一下拖的是不是完整的版本");
         return result;
     }
