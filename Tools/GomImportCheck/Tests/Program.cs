@@ -215,10 +215,17 @@ try
     if (args is ["--称号显示自检"]) { TitleDisplayTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--名单输出自检"]) { ListStringOutputTests.Run(Check); ListStringOutputTests.Clear(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
     if (args is ["--动态名字自检"]) { RankNameTests.Run(work, Check); Console.WriteLine($"通过 {passed} 项，失败 {failed} 项"); return failed; }
+    if (args is ["--延迟发货核对"])
+    {
+        DelayedGrantPitfallTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     Encodings();
     Rules();
     EquipmentSyntaxTests.Run(work, Check);
     await EquipmentSyntaxTests.Play(work, self, Check);
+    DelayedGrantPitfallTests.Run(work, Check);
     NamedReferences();
     RankNameTests.Run(work, Check);
     TitleDisplayTests.Run(work, Check);

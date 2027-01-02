@@ -11,6 +11,7 @@ internal static class Pitfalls
 {
     private static readonly Regex Take = new(@"^(TAKE\w*|REDUCE\w*)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex GiveItem = new(@"^GIVE\s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex RestoreVitals = new(@"^GIVE(?:HP|MP)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Space = new(@"^(HASBAGSPACE|CHECKBAGSIZE)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Move = new(@"^(MAPMOVE|MOVE|MAP|TELEPORT)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     /// <summary>GOM 的武器、衣服、头盔、首饰、腰带、鞋子、宝石、勋章。</summary>
@@ -67,7 +68,7 @@ internal static class Pitfalls
                     if (p.Length > 1 && p[1].Equals(self, StringComparison.OrdinalIgnoreCase)) Add("页面自己套自己", line, "会一直转，全服跟着卡。加一个次数限制，或者改用机器人定时");
                 }
                 if (name == "GOTO" && p.Length > 1 && p[1].Equals(self, StringComparison.OrdinalIgnoreCase)) Add("页面自己跳自己", line, "会一直转，全服跟着卡。加一个次数限制");
-                if (name == "DELAYGOTO" && p.Length > 2 && (took || pages.TryGetValue($"[{p[2]}]", out var later) && later.Any(l => l.StartsWith("GIVE", StringComparison.OrdinalIgnoreCase))))
+                if (name == "DELAYGOTO" && p.Length > 2 && (took || pages.TryGetValue($"[{p[2]}]", out var later) && later.Any(l => l.StartsWith("GIVE", StringComparison.OrdinalIgnoreCase) && !RestoreVitals.IsMatch(l))))
                     Add("等几秒再发货", line, "等的时候可以再点一次，掉线就白扣。扣和给放在同一段，要等就先记一个标记");
                 if (input && name is "MUL" or "DIV" or "INC" or "DEC" && Regex.IsMatch(line, @"<\$STR\([ST]\d+\)>|%INPUTSTR", RegexOptions.IgnoreCase)) Add("拿玩家填的数算钱", line, "先限制最小和最大，再乘单价");
                 if (name == "MAPEFFECT" && Regex.Match(line, @"(\d+)\|\d+(\|\d+)?$") is { Success: true } m && int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int light) && light > 4) Add("MAPEFFECT 亮度太大", line, "亮度最多写 4，不然天黑时玩家画面会卡住");
