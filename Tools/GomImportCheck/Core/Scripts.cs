@@ -189,6 +189,7 @@ public sealed partial class ScriptConverter
         PrepareButtons(server);
         PrepareOnlineNames();
         NameCalls();
+        ReadDefaultDiaryPageNames(server);
         PrepareEquipmentSkills();
         ReadMetrics();
         SpreadWindows();
@@ -851,12 +852,15 @@ public sealed partial class ScriptConverter
 
     private void Append(StringBuilder text, IEnumerable<(string File, string Label)> start)
     {
-        foreach (var target in Closure(start))
+        var targets = Closure(start);
+        var caller = text.ToString();
+        foreach (var target in targets)
         {
             string name = _callNames.GetValueOrDefault(target, target.Label);
             string original = Bare(_docs[target.File].Pages.First(p => Bare(p.Label).Equals(target.Label, StringComparison.OrdinalIgnoreCase)).Label);
-            text.Append($"\r\n[{name}]\r\n#INCLUDE [{OutputPath(target.File).Replace('/', '\\')}] {original}\r\n");
+            WriteDiaryReference(text, target.File, name, original);
         }
+        AppendDiaryDisplayJumps(text, caller, targets);
     }
 
     // ---------- 对话 ----------
