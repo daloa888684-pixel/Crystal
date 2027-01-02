@@ -15,6 +15,10 @@ internal static class EquipmentSyntaxTests
         using var engine = new Engine();
         var legacy = new Rewriter(engine, []);
         var et = new Rewriter(engine, [], etItemAttributes: true);
+        Check(et, "MUL <$STR(N$样例数)> <$STR(N$比例)>", "MUL N$样例数 <$STR(N$样例数)> <$STR(N$比例)>", false);
+        Check(et, "MUL N$样例数 2", "MUL N$样例数 <$STR(N$样例数)> 2", false);
+        Check(et, "MUL <$STR(S$样例文)> 2", null, false);
+        Check(legacy, "MUL <$STR(N$样例数)> 2", null, false);
         Check(et, "CHECKITEMADDVALUE 3 1 > 4", "CHECKITEMADDVALUE 项链 魔御 > 4", true);
         Check(et, "CHANGEITEMADDVALUE 3 1 + 2", "CHANGEITEMADDVALUE 项链 魔御 + 2", false);
         Check(et, "CHECKITEMADDVALUE -1 1 = 2", "CHECKITEMADDVALUE -1 魔御 = 2", true, "项链");
