@@ -9,7 +9,9 @@ public sealed partial class Rewriter
         @"^(?:[NSPDMIJ](?:0|[1-9][0-9]{0,2})|[UTGA](?:0|[1-9][0-9]{0,3})|[NS]\$[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*)$", VarOptions);
     private static readonly Regex DashedToken = new(@"<\$C?STR\(\s*([NS]\$[^()\s<>]*-[^()\s<>]*)\s*\)>", VarOptions);
     private static readonly Regex ReservedName = new(@"GOM_[NS]_[\p{L}\p{N}_]+", VarOptions);
+    private static readonly Regex ReservedLevelNumber = new(@"(?<![\p{L}\p{N}_])N99[0-9]{2}(?![\p{L}\p{N}_])", VarOptions);
     private readonly HashSet<string> _reserved = new(StringComparer.OrdinalIgnoreCase);
+    private string? _relativeLevelNumber = "N9900";
     private static readonly Regex GlobalDeclaration = new(@"^\s*VAR\s+(\S+)\s+GLOBAL\s+([\p{L}\p{N}_]+)(?:\s|$)", VarOptions);
     private readonly HashSet<string> _globalText = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _globalNonText = new(StringComparer.OrdinalIgnoreCase);
@@ -37,9 +39,32 @@ public sealed partial class Rewriter
     // 同一变量可以先读后写，或在另一份文件中出现。先检查命名空间，不能把已有的两个名字合并。
     internal void ReserveNames(IEnumerable<string> lines)
     {
+        var usedLevelNumbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string line in lines)
+        {
             if (line.Contains("GOM_", StringComparison.OrdinalIgnoreCase))
                 foreach (Match match in ReservedName.Matches(line)) _reserved.Add(match.Value);
+            if (_etItemAttributes && line.Contains("N99", StringComparison.OrdinalIgnoreCase))
+                foreach (Match match in ReservedLevelNumber.Matches(line)) usedLevelNumbers.Add(match.Value);
+        }
+        if (_etItemAttributes)
+            _relativeLevelNumber = Enumerable.Range(9900, 100).Select(index => FormattableString.Invariant($"N{index}"))
+                .FirstOrDefault(name => !usedLevelNumbers.Contains(name));
+    }
+
+    private Plan RelativeLevel(string operation, string value)
+    {
+        const string legacy = "U9999";
+        string? target = _etItemAttributes ? _relativeLevelNumber : legacy;
+        if (target == null || _etItemAttributes &&
+            (!Server.MirEnvir.ScriptVars.TryParseTarget(target, out var variable) || !variable.Temporary))
+            return No("等级加减没有可用的临时变量，整笔动作应先核对");
+
+        string adjust = operation == "+" ? "INC" : "DEC";
+        string note = _etItemAttributes
+            ? "用未占用的临时变量计算目标等级，保留原角色存档变量"
+            : "引擎只能直接设等级，先算好再设（用了变量 U9999）";
+        return new([$"MOV {target} <$LEVEL>", $"{adjust} {target} {value}", $"CHANGELEVEL <$STR({target})>"], note);
     }
 
     private string? VariableName(string name, bool number)
