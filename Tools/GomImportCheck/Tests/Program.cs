@@ -109,6 +109,12 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--只读调用页自检"])
+    {
+        DiaryDisplayJumpTests.Run(work, Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
 #if WINDOWS
     if (args is ["--一键窗口自检"]) return QuickWindowTests.Run(work);
 #endif
