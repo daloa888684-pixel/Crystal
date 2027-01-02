@@ -138,6 +138,7 @@ namespace Server.MirObjects
             if (ParseCombatPowerCheck(parts, line)) return; //战斗力（claude/combat-power）
             if (ParseNewStatCheck(parts, line)) return; //新属性（claude/new-stats，见 NPCSegment.NewStats.cs）
             if (ParseDungeonCheck(parts)) return; //副本计时结算（feature-dungeon）
+            if (ParseCustomTooltipCheck(parts)) return;
             if (ParseItemBoxCheck(parts, line)) return; //物品附加属性 + 物品框（claude/item-attr，见 NPCSegment.ItemBox.cs）
             if (ParsePlayerAttrCheck(parts, line)) return; //人物属性和自定义BUFF（claude/player-attr-buff，见 NPCSegment.PlayerAttr.cs）
             if (ParseInterceptCheck(parts)) return; //拦截触发点（claude/script-triggers）
@@ -2459,6 +2460,14 @@ namespace Server.MirObjects
                         break;
                     case CheckType.Dungeon: //副本计时结算（feature-dungeon）
                         failed = !DungeonSystem.Check(player, param);
+                        break;
+                    case CheckType.CustomTooltipValue:
+                        if (check.Malformed || CheckCustomTooltipValue(player, param) is not bool matches)
+                        {
+                            costFailed = true;
+                            return false;
+                        }
+                        failed = !matches;
                         break;
                     case CheckType.ItemBox: //物品附加属性 + 物品框（claude/item-attr）
                         failed = !RunItemBoxCheck(player, param);
