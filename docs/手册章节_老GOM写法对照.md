@@ -633,6 +633,7 @@ GETITEMADDVALUE -1 2 <$STR(M10)>
 | 买 | `<买/@buy>` | 能用 | 同左 | 卖 @sell，修理 @repair，一样。 |
 | 特殊修理 | `<特修/@s_repair>` | 要改写 | `<特修/@SREPAIR>` | 去掉下划线。 |
 | 存仓库 | `<存/@storage>` | 能用 | 同左 | 取和存在同一个窗口，不用 @getback。 |
+| 缺少指定穿戴物的弹窗 | `SETSHOWITEMMSG 0` | ET 导入保留为注释 | 已默认不弹窗 | 服务端仍写脚本文件、行号和原因。开启弹窗的写法需要人工处理。 |
 | 合成药 | `<合成/@makedrug>` | 要改写 | `<合成/@CRAFT>` | 配方在 M2 里配。 |
 | 升级武器 | `<升级/@upgradenow>` | 要改写 | `<升级/@REFINE>` | 取回来是 @REFINECOLLECT，不是 @getbackupgnow。 |
 | 卖什么 | `[goods]` | 要改写 | `[TRADE]` | GOM 三列是 物品 数量 刷新时间，这里只写物品名，后面能再写一个数量。没有刷新时间，卖不完。 |
