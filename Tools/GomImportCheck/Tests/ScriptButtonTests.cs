@@ -17,13 +17,14 @@ internal static class ScriptButtonTests
         string envir = Path.Combine(version, "Mir200", "Envir");
         string manage = Path.Combine(envir, "MapQuest_def", "QManage.txt");
         string callback = Path.Combine(envir, "Market_Def", "QFunction-0.txt");
-        File.WriteAllLines(Path.Combine(envir, DialogPictures.ListFile), ["Prguse.wil", @"Data\Prguse2.lib", "", "本机没有的图库.wil"], Samples.Gbk);
+        File.WriteAllLines(Path.Combine(envir, DialogPictures.ListFile), ["Prguse.wil", @"Data\Prguse2.lib", "", "本机没有的图库.wil", "NewopUI.pak"], Samples.Gbk);
         File.WriteAllText(manage, """
             [@Login]
             #IF
             #ACT
             AddButton 0 1 100 101 102 10 80 0 等级<$LEVEL> 253/查看\254/下一页
             ADDBUTTON 1 3 15 16 17 35 100 0 -1
+            ADDBUTTON 4 4 60 61 62 4 40 0 -1 行程
             [@EnterMap]
             #IF
             #ACT
@@ -42,6 +43,10 @@ internal static class ScriptButtonTests
             #ACT
             SENDMSG 6 QA-MENU-3
             MAPMOVE 0 20 20
+            [@ButtonClick4]
+            #IF
+            #ACT
+            SENDMSG 6 QA-MENU-4
             [@ButtonClick20]
             #IF
             #ACT
@@ -56,7 +61,7 @@ internal static class ScriptButtonTests
         File.WriteAllText(Path.Combine(target, ini), old);
         var moved = Importer.Run(new() { Version = version, Server = target, Output = Path.Combine(work, "按钮输出"), Trial = false });
         var converted = moved.Scan.Findings.Where(f => f.Name is "ADDBUTTON" or "DELBUTTON").ToList();
-        Verify("添加、替换及两种个人删除均转成原有命令", converted.Count == 6 && converted.All(f =>
+        Verify("添加、替换及两种个人删除均转成原有命令", converted.Count == 7 && converted.All(f =>
             f.Outcome == Outcome.Auto && f.After.Contains("MAINBUTTON")), string.Join("、", converted.Select(f => f.Note)));
         string output = moved.TestServer;
         Verify("合成测试目录可用", output.Length > 0);
@@ -87,7 +92,7 @@ internal static class ScriptButtonTests
             f.Line == bad.Length + 3 && f.Outcome == Outcome.Auto && f.Confirm && f.Note.Contains("固定")));
         Verify("没有现成菜单时保留引擎默认按钮", scan.Output.TryGetValue("Configs/MainButtons.ini", out var fresh) &&
             fresh.Contains("Name=活动") && fresh.Contains("Image=65535"));
-        if (converted.Count != 6 || converted.Any(f => f.Outcome != Outcome.Auto)) return;
+        if (converted.Count != 7 || converted.Any(f => f.Outcome != Outcome.Auto)) return;
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var token = timeout.Token;
@@ -123,10 +128,14 @@ internal static class ScriptButtonTests
                 await Join(a, 1);
                 var first = await Bar(a, 100);
                 var one = first.Single(b => b.Index == 100);
-                Verify(create ? "登录按脚本添加" : "重登恢复登录菜单", first.Count == 2 &&
+                Verify(create ? "登录按脚本添加" : "重登恢复登录菜单", first.Count == 3 &&
                     one.X == 10 && one.Y == 80 && one.HasPos && one.Text == "等级30" &&
                     first.Single(b => b.Index == 15).Text.Length == 0, one.Text);
+                var et = first.Single(b => b.Index == 60);
+                Verify("ET 图库编号与备用按键文字", et.Library == "NewopUI" && et.Text == "行程");
                 if (!create) return;
+                await Click(a, et.Name);
+                await Reply(a, 4);
 
                 using var b = new Bot();
                 await Join(b, 2);
@@ -137,7 +146,7 @@ internal static class ScriptButtonTests
                 await Click(a, one.Name);
                 await Reply(a, 1);
                 var changed = await Bar(a, 23);
-                Verify("删除一号后替换三号外观与个人文字", changed.Count == 1 && changed[0].X == 90 && changed[0].Text == "次数7");
+                Verify("删除一号后替换三号外观与个人文字", changed.Count == 2 && changed.Single(b => b.Index == 23).X == 90 && changed.Single(b => b.Index == 23).Text == "次数7");
                 await Click(a, one.Name);
                 await Bar(a, 23);
                 Verify("失效按钮不再执行", !a.HasBuffered<S.Chat>(x => x.Message == "QA-MENU-1"));
@@ -145,14 +154,17 @@ internal static class ScriptButtonTests
                 Verify("个人更新不影响另一玩家", !b.HasBuffered<S.MainButtonList>(_ => true));
                 await Click(b, one.Name);
                 await Reply(b, 1);
-                await Click(a, changed.Single().Name);
+                await Click(a, changed.Single(b => b.Index == 23).Name);
                 await Reply(a, 3);
                 await a.Until(() => a.MapFile == "0", token, 5);
                 var next = await Bar(a, 0);
-                Verify("换图只保留进图脚本重新添加的按钮", next.Count == 1 && next[0].Text == "新地图");
-                await Click(a, next.Single().Name);
+                Verify("换图保留 ET 脚本按钮和进图重新添加的常规按钮", next.Count == 2 &&
+                    next.Single(b => b.Index == 0).Text == "新地图" && next.Any(b => b.Index == 60));
+                await Click(a, et.Name);
+                await Reply(a, 4);
+                await Click(a, next.Single(b => b.Index == 0).Name);
                 await Reply(a, 20);
-                Verify("删掉末项不影响底板", (await a.Expect<S.MainButtonList>(token, p => p.Buttons.Count == 1, 5)).Buttons[0].Name == "原按钮");
+                Verify("删掉末项不影响底板", (await a.Expect<S.MainButtonList>(token, p => p.Buttons.Count == 2 && p.Buttons.All(b => b.Index != 0), 5)).Buttons.Any(b => b.Name == "原按钮"));
             }
             finally
             {
