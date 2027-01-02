@@ -24,16 +24,17 @@ internal sealed class HeadIconFixture : FixtureProfile
     public override void Scripts()
     {
         File.Copy(Path.Combine(Settings.MapPath, "regression.map"), Path.Combine(Settings.MapPath, "icon-field.map"), true);
-        File.WriteAllLines(Path.Combine(Settings.EnvirPath, HeadIconCommand.ListFile), ["Prguse.wil", "", @"Data\Title.lib"]);
+        File.WriteAllLines(Path.Combine(Settings.EnvirPath, HeadIconCommand.ListFile), ["Prguse.wil", "", @"Data\Title.lib", "QaMotion.PAK"]);
         GuideScript(OldGomPages.Script(
             ("挂", "", "SETICON 2 2 7", "好"),
             ("换", "", "SETICON 2 LIB:Prguse 0", "好"),
             ("叠", "", "SETICON 0 2 1", "好"),
+            ("动画", "", "SETICON 2 3 40 -4 -35 5 0 150 0", "好"),
             ("清", "", "SETICON 2 -1", "好"),
             ("全清", "", "SETICON 0 -1", "好"),
             ("隐", "", "CHANGEMODE HIDDEN 1", "好"),
             ("显", "", "CHANGEMODE HIDDEN 0", "好"),
-            ("无效", "", "SETICON 9 1 0\nSETICON 10 0 1\nSETICON 0 0 65536\nSETICON 0 2 1 0 0 3", "好")));
+            ("无效", "", "SETICON 9 1 0\nSETICON 10 0 1\nSETICON 0 0 65536\nSETICON 0 2 1 0 0 3 1", "好")));
     }
 }
 
@@ -78,6 +79,19 @@ internal static partial class Scenarios
             await Act("叠");
             await Expect(a, second, replacement);
             await Expect(b, second, replacement);
+            await Act("动画");
+            var animation = new HeadIconCommand(2, "QaMotion", 40, -4, -35, 5, 150, true);
+            await Expect(a, second, animation);
+            await Expect(b, second, animation);
+            Check.That(animation.FrameAt(0) == 40 && animation.FrameAt(149) == 40 && animation.FrameAt(150) == 41 &&
+                animation.FrameAt(600) == 44 && animation.FrameAt(750) == 40, "帧间隔和循环不符");
+            var arranged = new HeadIconLayout().Arrange([second, animation], _ => new Size(8, 8), _ => { });
+            Check.That(arranged[0].Offset == new Point(-4, -8) && arranged[1].Offset == new Point(-4, -35),
+                "有坐标的动画要保留偏移，静态图仍居中");
+            var oldBytes = new S.ScriptHeadIcons { ObjectId = a.ObjectId, Icons = [second, new(2, "QaMotion", 40)] }.GetDeliveryBytes(false);
+            var newBytes = new S.ScriptHeadIcons { ObjectId = a.ObjectId, Icons = [second, animation] }.GetDeliveryBytes(false);
+            Check.That(newBytes.AsSpan(2, oldBytes.Length - 2).SequenceEqual(oldBytes.AsSpan(2)),
+                "动画附加字段不能改变旧端所读的基础图标数据");
             await Act("无效");
             await NoUpdate(a);
             await NoUpdate(b);
@@ -125,7 +139,7 @@ internal static partial class Scenarios
         string path = Path.Combine(folder, $"server-{port}.log");
         string[] log = File.ReadAllLines(path);
         string[] source = File.ReadAllLines(Directory.GetFiles(lab.NodeDirectory(port), "RegressionGuide.txt", SearchOption.AllDirectories).Single());
-        foreach (string bad in new[] { "SETICON 9 1 0", "SETICON 10 0 1", "SETICON 0 0 65536", "SETICON 0 2 1 0 0 3" })
+        foreach (string bad in new[] { "SETICON 9 1 0", "SETICON 10 0 1", "SETICON 0 0 65536", "SETICON 0 2 1 0 0 3 1" })
         {
             int line = Array.IndexOf(source, bad) + 1;
             Check.That(line > 0 && log.Count(s => s.Contains("RegressionGuide.txt") && s.Contains($"第 {line} 行") &&
