@@ -412,6 +412,7 @@ public sealed partial class ScriptConverter
         var say = new List<(int Line, string Text)>();
         var section = Section.Say;
         string? boxType = null;
+        int? luckSlot = _rewriter.UsesEtItemAttributes ? LuckBoxFromEntrance(doc, page) : null;
         bool robot = doc.Kind == ScriptKind.Robot, broke = false;
         // 要按坐标排的页，先整页排好
         var plan = Plan(doc, page);
@@ -664,6 +665,7 @@ public sealed partial class ScriptConverter
             }
             line = FixLinks(line);
             var rewrite = (!check ? MenuAction(line, robot || MenuStartup(page)) : null)
+                ?? (check && luckSlot.HasValue ? EtLuckCheck(line, luckSlot.Value) : null)
                 ?? _rewriter.Line(line, check, robot, section == Section.Or, boxType);
             if (rewrite.Lines.Any(l => l.EndsWith(BlankPage.Trim('[', ']'), StringComparison.Ordinal))) _needBlank.Add(doc.Name);
             References(doc, number, line, check);

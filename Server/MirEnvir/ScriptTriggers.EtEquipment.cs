@@ -68,7 +68,7 @@ public static partial class ScriptTriggers
         ItemType.FashionArmour => item.RequiredGender == RequiredGender.Female ? 67 : 66,
         ItemType.FashionWeapon => 68,
         ItemType.Helmet => 15,
-        ItemType.Necklace => 19,
+        ItemType.Necklace => ItemBoxSystem.EtNecklaceMode(item) ?? 19,
         ItemType.Ring => 22,
         ItemType.Bracelet => 24,
         ItemType.Amulet => 25,

@@ -34,6 +34,7 @@ public partial class NPCSegment
         AddClassicGomPlaces(table);
         AddClassicGomTriggers(table);
         AddClassicGomBag(table);
+        AddEtBoxLuck(table);
         AddClassicGomFight(table);
         AddClassicGomMisc(table);
         AddClassicGomCommon(table);
@@ -105,6 +106,7 @@ public partial class NPCSegment
             ScriptPoint.Reject($"{error}。正确写法：{command.Usage}");
             // 判断永远不成立；动作停在这一行，免得没扣成东西后面的照给。
             if (check) CheckList.Add(new NPCChecks(CheckType.ClassicGom, ClassicGomInvalid));
+            else if (name == EtBoxLuckChange) acts.Add(new NPCActions(ActionType.ClassicGom, ClassicGomInvalid, name));
             else acts.Add(new NPCActions(command.World ? ActionType.ClassicGomWorld : ActionType.ClassicGom, ClassicGomInvalid));
             return true;
         }

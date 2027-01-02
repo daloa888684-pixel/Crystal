@@ -46,6 +46,7 @@ namespace Server.MirEnvir
                 if (!Directory.Exists(Settings.ConfigPath)) Directory.CreateDirectory(Settings.ConfigPath);
                 if (!File.Exists(IniPath)) File.WriteAllText(IniPath, DefaultIni(), new UTF8Encoding(false));
 
+                LoadEtNecklaces();
                 var ini = ReadIni(IniPath);
 
                 Enabled = GetBool(ini, "物品框", "Enabled", true);
