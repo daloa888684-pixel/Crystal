@@ -5464,7 +5464,7 @@ namespace Server.MirObjects
 
                 RebirthLevel = anonymous ? (byte)0 : ExtraRebirthTag,
                 TitleIndex = hideNames ? (short)0 : ExtraTitleIndex,
-                TitleName = hideNames ? string.Empty : ExtraTitleName,
+                TitleName = hideNames ? string.Empty : ExtraVisibleTitleName,
                 TitleColour = ExtraTitleColour,
                 RankName = RankNameForDisplay(hideNames),
             };

@@ -34,6 +34,8 @@ namespace Server.MirEnvir
         public byte Wing;          //翅膀：翅膀特效编号（CHumEffect 库编号+1），0 不改
         public string Description = string.Empty;
         public bool TitleStatsWhileOwned;
+        public bool TitleFreeOnly;
+        public bool TitleHideOverheadName;
     }
 
     /// <summary>
@@ -189,7 +191,7 @@ namespace Server.MirEnvir
         }
 
         /// <summary>
-        /// 每行：编号|名称|颜色|属性|说明（称号）
+        /// 每行：编号|名称|颜色|属性|说明|持有加成|仅免费授予|隐藏头顶文字（称号，最后三项 0/1）
         ///       编号|名称|衣服外观|武器外观|属性|说明（时装）
         ///       编号|名称|翅膀特效|属性|说明（翅膀）
         /// ; 或 # 开头是注释。
@@ -221,6 +223,21 @@ namespace Server.MirEnvir
                             if (mode == "1") info.TitleStatsWhileOwned = true;
                             else if (mode is not ("" or "0"))
                                 MessageQueue.Instance.Enqueue($"称号配置错误｜{path}｜第 {lineNumber} 行｜持有加成只认 0 或 1");
+                        }
+                        if (p.Length > 6)
+                        {
+                            string mode = p[6].Trim();
+                            // 配置有误也不打开收费。
+                            info.TitleFreeOnly = mode is not ("" or "0");
+                            if (mode is not ("" or "0" or "1"))
+                                MessageQueue.Instance.Enqueue($"称号配置错误｜{path}｜第 {lineNumber} 行｜仅免费授予只认 0 或 1");
+                        }
+                        if (p.Length > 7)
+                        {
+                            string mode = p[7].Trim();
+                            info.TitleHideOverheadName = mode == "1";
+                            if (mode is not ("" or "0" or "1"))
+                                MessageQueue.Instance.Enqueue($"称号配置错误｜{path}｜第 {lineNumber} 行｜隐藏头顶文字只认 0 或 1");
                         }
                         break;
                     case 1:

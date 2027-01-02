@@ -694,7 +694,7 @@ public sealed partial class ScriptConverter
             {
                 var write = ClassifyWrite(rewrite.Name, line);
                 bool deducts = write == WriteKind.Cost;
-                if (!_again && !robot) TitlePart(Key(doc, page), block, section == Section.ElseAct, number, rewrite.Name, deducts);
+                if (!_again && !robot) TitlePart(Key(doc, page), block, section == Section.ElseAct, number, rewrite.Name, deducts, line);
                 if (deducts && !_again && !robot) CheckRoomBefore(Key(doc, page), block, number, line, section == Section.ElseAct);
                 // 临时编号可能借用 U、G 等存放，原来的运算按改写前的作用域判断。
                 if (!_again)

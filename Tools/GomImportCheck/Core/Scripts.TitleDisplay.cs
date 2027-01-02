@@ -8,6 +8,7 @@ public sealed partial class ScriptConverter
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private readonly HashSet<string> _onlineNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _configuredTitles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _onlyFreeTitles = new(StringComparer.OrdinalIgnoreCase);
 
     private void ReadConfiguredTitles(string? server)
     {
@@ -17,14 +18,20 @@ public sealed partial class ScriptConverter
 
         var rows = File.ReadLines(path).Select(line => line.Split('|'))
             .Where(parts => parts.Length >= 2 && short.TryParse(parts[0].Trim(), out short index) && index > 0)
-            .Select(parts => (Id: short.Parse(parts[0].Trim()), Name: parts[1].Trim())).ToArray();
+            .Select(parts => (Id: short.Parse(parts[0].Trim()), Name: parts[1].Trim(),
+                FreeOnly: parts.Length > 6 && parts[6].Trim() is not ("" or "0"))).ToArray();
         foreach (var row in rows)
         {
             if (rows.Count(other => other.Id == row.Id) != 1) continue;
-            _configuredTitles.Add(row.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            string id = row.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            _configuredTitles.Add(id);
+            if (row.FreeOnly) _onlyFreeTitles.Add(id);
             if (row.Name.Length > 0 && !row.Name.All(char.IsDigit) &&
                 rows.Count(other => other.Name.Equals(row.Name, StringComparison.OrdinalIgnoreCase)) == 1)
+            {
                 _configuredTitles.Add(row.Name);
+                if (row.FreeOnly) _onlyFreeTitles.Add(row.Name);
+            }
         }
     }
 
@@ -68,9 +75,9 @@ public sealed partial class ScriptConverter
     }
 
     // 标记只收不授、只授不收的分支。已能在同一支核对的一档不牵连另一档。
-    private readonly Dictionary<(string File, string Label), Dictionary<(int At, bool Else), (int Line, bool Cost, bool Grant)>> _titleParts = new();
+    private readonly Dictionary<(string File, string Label), Dictionary<(int At, bool Else), (int Line, bool Cost, bool Grant, bool FreeOnly)>> _titleParts = new();
 
-    private void TitlePart((string File, string Label) page, int at, bool otherwise, int line, string name, bool deducts)
+    private void TitlePart((string File, string Label) page, int at, bool otherwise, int line, string name, bool deducts, string text)
     {
         bool grant = name is "CONFERTITLE" or "GIVETITLE";
         // 与服务端相同，撤旧称号不是支付。TAKETITLE 也会匹配通用的 TAKE 前缀。
@@ -78,18 +85,27 @@ public sealed partial class ScriptConverter
         if (!grant && !cost) return;
         if (!_titleParts.TryGetValue(page, out var parts)) _titleParts[page] = parts = [];
         var old = parts.GetValueOrDefault((at, otherwise));
-        parts[(at, otherwise)] = (line, old.Cost || cost, old.Grant || grant);
+        string[] option = grant ? TextFile.Columns(TextFile.StripComment(text)) : [];
+        bool onlyFree = option.Length >= 2 && _onlyFreeTitles.Contains(option[1].Trim('"'));
+        parts[(at, otherwise)] = (onlyFree || !old.FreeOnly ? line : old.Line, old.Cost || cost, old.Grant || grant, old.FreeOnly || onlyFree);
     }
 
     private void ProtectSplitTitles()
     {
+        foreach (var (key, parts) in _titleParts)
+        {
+            var blocked = parts.Values.FirstOrDefault(part => part.FreeOnly && part.Cost);
+            if (blocked.Line == 0 || PageAt(key) is not { } page) continue;
+            if (!_stops.TryGetValue(key, out var stops)) _stops[key] = stops = [];
+            stops.Add(new(blocked.Line, page.Label, "称号仍在核对，禁止在收费或耗材分支授予", true, 0));
+        }
         if (!_titleParts.Values.Any(p => p.Values.Any(v => v.Grant && !v.Cost))) return;
         var callers = _callSites.SelectMany(pair => pair.Value.Select(site => (From: pair.Key, site.Target, site.Line)))
             .ToLookup(s => s.Target);
         var costs = new Dictionary<(string File, string Label), int>();
         var grants = new Dictionary<(string File, string Label), int>();
         foreach (var (key, parts) in _titleParts)
-            foreach (var (line, cost, grant) in parts.Values)
+            foreach (var (line, cost, grant, _) in parts.Values)
                 if (cost != grant) (cost ? costs : grants).TryAdd(key, line);
 
         // 只沿自动跳转和调用回溯。菜单里能点击的几项互不相干。循环引用每页最多访问一次。
