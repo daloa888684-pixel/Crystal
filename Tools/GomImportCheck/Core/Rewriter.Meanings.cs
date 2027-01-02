@@ -191,6 +191,10 @@ public sealed partial class Rewriter
         var custom = rules["CHANGECUSTOMITEMABIL"];
         rules["CHANGECUSTOMITEMABIL"] = (p, line) => p is [_, _, "2", ..] ? new([$"; {line}（引擎按行号排，不能另外指定位置）"], "自定义属性的显示位置改不了，引擎按行号排", true) : custom(p, line);
         rules["TAKEONITEM"] = Wear;
+        rules["SETSTORAGEOPEN"] = (p, _) => _etItemAttributes &&
+            p is ["20130801", "20130802", "20130803", "20130804", "2", "20130806", "20130807", "20130808", "1", "20130810"]
+            ? new(["SETSTORAGEOPEN 2 1"], "按手册确认第 5 项是第二页，第 9 项是开启，沿用账户仓库页")
+            : null;
         var place = rules["GETUSERITEMNAME"];
         rules["GETUSERITEMNAME"] = (p, line) =>
         {

@@ -37,6 +37,12 @@ internal static class EquipmentSyntaxTests
         Check(et, "CHECKITEMADDVALUE -1 12 = 2", null, true, "项链");
         Check(et, "CHANGEITEMADDVALUE 2 2 + 1", null, false);
         Check(legacy, "CHECKITEMADDVALUE 3 1 > 4", null, true);
+        const string storage = "SETSTORAGEOPEN 20130801 20130802 20130803 20130804 2 20130806 20130807 20130808 1 20130810";
+        Check(et, storage, "SETSTORAGEOPEN 2 1", false);
+        Check(legacy, storage, null, false);
+        Check(et, storage.Replace(" 2 ", " 3 ", StringComparison.Ordinal), null, false);
+        Check(et, storage.Replace(" 1 ", " 0 ", StringComparison.Ordinal), null, false);
+        Check(et, storage.Replace("20130801", "20200101", StringComparison.Ordinal), null, false);
 
         void Check(Rewriter rewriter, string original, string? wanted, bool condition, string? boxType = null)
         {
