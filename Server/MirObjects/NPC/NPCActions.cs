@@ -171,5 +171,6 @@ namespace Server.MirObjects
         CloseNpcDialog, //CLOSE（claude/script-blank-lines）
         SetRankLevelName,
         NotifyOnline,
+        WorldScriptNotice,
     }
 }

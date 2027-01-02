@@ -43,9 +43,23 @@ namespace Server.MirObjects
 
             var arguments = NoticeFields.Matches(line).Skip(1).Select(token =>
                 token.Groups[1].Success ? token.Groups[1].Value : token.Groups[2].Value);
-            actions.Add(new NPCActions(ActionType.ScriptNotice, ParseArguments(arguments.Prepend(kind).ToArray())));
+            string[] values = ParseArguments(arguments.Prepend(kind).ToArray());
+            actions.Add(new NPCActions(IsWorldNotice(values) ? ActionType.WorldScriptNotice : ActionType.ScriptNotice, values));
             return true;
         }
+
+        private static bool IsWorldNotice(string[] values)
+        {
+            return values switch
+            {
+                ["SENDCENTERMSG", _, _, var text, "1", _] => IsStandaloneNoticeText(text),
+                ["SENDMOVEMSG", "0", _, _, _, _, var text] => IsStandaloneNoticeText(text),
+                _ => false
+            };
+        }
+
+        private static bool IsStandaloneNoticeText(string text) =>
+            !text.Contains("<$", StringComparison.Ordinal) && !text.Contains("$(", StringComparison.Ordinal);
 
         private void RunNoticeAction(PlayerObject player, List<string> parameters)
         {
@@ -169,7 +183,8 @@ namespace Server.MirObjects
             }
             catch (FormatException error)
             {
-                MessageQueue.Enqueue($"公告脚本 [{Key}] {command}：{error.Message}");
+                if (player == null) ScriptPoint.Reject(error.Message);
+                else MessageQueue.Enqueue($"公告脚本 [{Key}] {command}：{error.Message}");
             }
         }
 

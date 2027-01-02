@@ -3372,6 +3372,7 @@ namespace Server.MirObjects
                     continue;
                 }
                 if (act.Type == ActionType.ClassicGom && !ScriptPoint.Reject("这里没有玩家，这条命令用不了")) continue; //claude/gom-cmd2-basic
+                if (act.Type == ActionType.ScriptNotice && !ScriptPoint.Reject("Robot 只支持范围为全服、正文无玩家变量、没有回调的中间公告或滚动公告")) continue;
                 List<string> param = act.Type == ActionType.GomGuildCastle ? act.Params.ToList() : WorldParams(act.Params);
                 using var filled = new ScriptVars.FilledScope(act.Params, param);
                 if (act.Type == ActionType.ScriptVisual)
@@ -3393,6 +3394,9 @@ namespace Server.MirObjects
                         break;
                     case ActionType.ScriptVar: //持久变量，只有全局变量有意义（feature-script-vars）
                         ScriptVars.Act(null, param, Key);
+                        break;
+                    case ActionType.WorldScriptNotice:
+                        RunNoticeAction(null, param);
                         break;
                     case ActionType.GomMessage:
                         GomMessageCommands.Run(null, param, Key);
@@ -3641,6 +3645,7 @@ namespace Server.MirObjects
                         GomMessageCommands.Run(player, param, Key);
                         break;
                     case ActionType.ScriptNotice:
+                    case ActionType.WorldScriptNotice:
                         RunNoticeAction(player, param);
                         break;
                     case ActionType.ScriptVar: //持久变量（feature-script-vars）
