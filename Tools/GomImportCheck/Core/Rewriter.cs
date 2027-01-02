@@ -499,6 +499,10 @@ public sealed partial class Rewriter
         Compare("CHECKGAMEGOLD", "CHECKCREDIT", "元宝在引擎里叫 CREDIT");
         Compare("CHECKPKPOINTEX", "CHECKPKPOINT", "查 PK 值用 CHECKPKPOINT");
         Compare("CHECKSLAVECOUNT", "PETCOUNT", "查宝宝数用 PETCOUNT");
+        rules["CHECKLUCKPOINT"] = (p, _) => _etItemAttributes && p is [(">" or "<" or "=") and var comparison, var value] &&
+            Number(value, out int luck) && luck is >= -1000 and <= 1000
+            ? new([$"CHECKLUCKYPOINT {comparison} {value}"], "读取人物总体幸运并保留原比较符")
+            : null;
         rules["CHECKGOLD"] = (p, line) => p.Length >= 1 && IsValue(p[0]) ? new([$"CHECKGOLD >= {p[0]}"], "引擎要写比较符号") : null;
         rules["CHECKPKPOINT"] = (p, line) => p.Length >= 1 && Number(p[0], out int level)
             ? new([$"CHECKPKPOINT >= {(level < 100 ? level * 100 : level)}"], level < 100 ? "GOM 这里写的是红名等级，1 级等于 100 点" : "引擎要写比较符号", level < 100) : null;
