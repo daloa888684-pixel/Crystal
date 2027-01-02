@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Server.MirObjects;
 
 namespace GomImportCheck;
 
@@ -78,6 +79,30 @@ internal static class Pitfalls
             if (label == "[@_Daily]" && lines.Any(l => l.StartsWith("GIVE", StringComparison.OrdinalIgnoreCase))) Add("只靠“每天”发东西", label, "人不在线那天就漏了，换成上线时按日期查一次");
 
             void Add(string what, string text, string advice) => found.Add(new(what, file, label, text, advice));
+        }
+    }
+
+    private static readonly Regex InputButton = new(@"^\[@(?<page>@Input(?:String|Integer)[0-9]{1,2})(?:\([^\r\n]*\))?\]$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // 复用引擎解析到的按钮与页面，按 NPC 分开核对，避免同名回调和日记引用误判。
+    internal static IEnumerable<Pitfall> InputCallbacks(string file, List<NPCPage> pages)
+    {
+        var loaded = pages.Where(page => page.SegmentList.Count > 0).ToList();
+        var keys = loaded.Select(page => page.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var page in loaded)
+        {
+            var warned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var buttons = page.SegmentList.SelectMany(s => s.Buttons.Concat(s.ElseButtons));
+            foreach (string button in buttons)
+            {
+                Match match = InputButton.Match(button);
+                if (!match.Success || keys.Contains(button)) continue;
+                string callback = match.Groups["page"].Value;
+                if (keys.Contains($"[{callback}]") || !warned.Add(callback)) continue;
+                yield return new("输入回调未载入", file, page.Key, callback,
+                    "当前 NPC 没有对应的输入回调，填写后可能无反应。请核对原脚本和本 NPC 的引用");
+            }
         }
     }
 

@@ -121,6 +121,12 @@ try
         Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
         return failed;
     }
+    if (args is ["--输入回调核对"])
+    {
+        InputCallbackAuditTests.Run(Check);
+        Console.WriteLine($"通过 {passed} 项，失败 {failed} 项");
+        return failed;
+    }
     if (args is ["--同名核对"])
     {
         MappingChecksTests.Run(work, ImportSamples.Server(Path.Combine(work, "样例底板")), Check);
@@ -263,6 +269,7 @@ try
     await SafetyTests.TryProducts(products.TestServer, self, Check);
     await ScriptButtonTests.Run(work, self, Check);
     ScriptButtonTests.Config(work, Check);
+    InputCallbackAuditTests.Run(Check);
     Whole();
     SafetyTests.Run(work, Check);
     SafetyTests.Again(work, Check);
